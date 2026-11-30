@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PDFスタンプ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F4; --panel:#FFFFFF; --ink:#1B2733; --sub:#5A6878; --line:#CBD4DE;
+  --red:#E0301E; --blue:#2B5C8A; --blue-ink:#FFFFFF; --ok:#1E7A46; --warn:#9A6200;
+  --desk:#D9DEE4;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141A21; --panel:#1C242D; --ink:#E6ECF2; --sub:#9AA8B6; --line:#33404D;
+    --red:#FF5040; --blue:#5B93C9; --blue-ink:#0E1620; --ok:#4CC27E; --warn:#E0A94A;
+    --desk:#0F141A;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  font-size:14px; line-height:1.5;
+  display:flex; flex-direction:column; height:100vh; height:100dvh;
+}
+header{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:10px 18px 6px; flex:none}
+.back-link{
+  flex:none; display:inline-flex; align-items:center; gap:4px;
+  font-size:12.5px; color:var(--sub); text-decoration:none;
+  padding:4px 9px; border-radius:5px; border:1px solid var(--line);
+}
+.back-link:hover{border-color:var(--blue); color:var(--ink)}
+h1{margin:0; font-size:19px; font-weight:700; letter-spacing:.02em}
+.tool-version{margin-left:8px; font-size:11px; font-weight:500; color:var(--sub)}
+header p{margin:0; color:var(--sub); font-size:12.5px}
+
+main{
+  display:grid; grid-template-columns:minmax(290px,1fr) 2.2fr minmax(250px,.9fr); gap:12px;
+  padding:4px 18px 16px; flex:1; min-height:0;
+}
+.col{background:var(--panel); border:1px solid var(--line); border-radius:8px; min-height:0; overflow-y:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px}
+.col.center{padding:0; overflow:hidden; gap:0}
+@media (max-width:980px){
+  body{height:auto}
+  main{grid-template-columns:1fr; flex:none}
+  .col{overflow-y:visible}
+  .col.center{height:80vh}
+}
+h2{font-size:13.5px; margin:0; font-weight:700; display:flex; align-items:center; gap:8px}
+h2 .grow{flex:1}
+.hint{font-size:12px; color:var(--sub); margin:0}
+.sep{border:none; border-top:1px solid var(--line); margin:2px 0}
+
+button, select, input[type=text], input[type=number], textarea{
+  font:inherit; font-size:13px; color:var(--ink); background:var(--panel);
+  border:1px solid var(--line); border-radius:6px;
+}
+button{padding:5px 11px; cursor:pointer}
+button:hover:not(:disabled){border-color:var(--blue)}
+button.primary{background:var(--blue); border-color:var(--blue); color:var(--blue-ink); font-weight:700}
+button.danger:hover:not(:disabled){border-color:var(--red); color:var(--red)}
+button:disabled{opacity:.5; cursor:default}
+select{padding:4px 6px}
+input[type=text], input[type=number], textarea{padding:5px 8px; background:var(--bg); min-width:0}
+textarea{resize:vertical; width:100%; min-height:58px; line-height:1.4}
+input:focus, textarea:focus, select:focus{outline:2px solid var(--blue); outline-offset:-1px}
+input[type=color]{width:38px; height:28px; padding:0 2px; border:1px solid var(--line); border-radius:5px; background:var(--panel); cursor:pointer}
+input[type=range]{flex:1; min-width:60px}
+.row{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.row > .grow{flex:1}
+
+/* stamp presets */
+.presets{display:flex; flex-wrap:wrap; gap:6px}
+.preset{
+  display:flex; align-items:center; justify-content:center; padding:4px 6px; min-width:58px; height:44px;
+  border:1px solid var(--line); border-radius:6px; background:var(--bg); cursor:pointer;
+}
+.preset img{max-width:88px; max-height:34px; display:block}
+.preset.active{outline:2px solid var(--blue); outline-offset:1px; border-color:var(--blue)}
+
+/* editor */
+.form{display:grid; grid-template-columns:auto 1fr; gap:7px 10px; align-items:center; font-size:12.5px}
+.form > label{color:var(--sub); font-weight:700; white-space:nowrap}
+.form .full{grid-column:1 / -1}
+.num{width:64px}
+.unit{font-size:12px; color:var(--sub)}
+.preview-box{
+  border:1px solid var(--line); border-radius:6px; padding:14px; min-height:90px;
+  display:flex; align-items:center; justify-content:center;
+  background-color:#fff;
+  background-image:linear-gradient(45deg,#e8e8e8 25%,transparent 25%,transparent 75%,#e8e8e8 75%),
+                   linear-gradient(45deg,#e8e8e8 25%,transparent 25%,transparent 75%,#e8e8e8 75%);
+  background-size:16px 16px; background-position:0 0,8px 8px;
+}
+.preview-box img{max-width:100%; max-height:180px}
+
+/* center: pages */
+.toolbar{display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--line); flex:none}
+.toolbar .file-name{font-weight:700; font-size:13px; word-break:break-all; flex:1; min-width:120px}
+.toolbar .zoom-val{font-size:12.5px; min-width:42px; text-align:center}
+.pages{flex:1; overflow:auto; background:var(--desk); padding:16px; display:flex; flex-direction:column; align-items:center; gap:16px; position:relative}
+.page{position:relative; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); flex:none; cursor:crosshair; touch-action:pan-x pan-y pinch-zoom}
+.page canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+.page .pno{position:absolute; left:-2px; top:-18px; font-size:11px; color:var(--sub)}
+.stamp-el{position:absolute; transform-origin:center center; cursor:move; touch-action:none; user-select:none; -webkit-user-select:none}
+.stamp-el img{width:100%; height:100%; display:block; pointer-events:none}
+.stamp-el.sel{outline:2px dashed #1E88E5; outline-offset:2px}
+.dropzone{
+  margin:auto; border:2px dashed var(--line); border-radius:10px; padding:40px 24px; text-align:center;
+  color:var(--sub); font-size:13px; cursor:pointer; background:var(--panel); max-width:420px;
+}
+.dropzone:hover, .dropzone.drag-over{border-color:var(--blue)}
+.dropzone b{display:block; color:var(--ink); font-size:15px; margin-bottom:4px}
+.pages.drag-over{outline:3px dashed var(--blue); outline-offset:-8px}
+
+/* right: placed list */
+.placed{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px}
+.placed li{display:flex; align-items:center; gap:8px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; cursor:pointer; font-size:12.5px}
+.placed li.sel{border-color:#1E88E5; background:var(--bg)}
+.placed .pg{font-weight:700; min-width:36px}
+.placed img{max-height:22px; max-width:70px}
+.placed .nm{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.placed button{border:none; background:none; color:var(--sub); padding:0 4px; font-size:15px}
+.status{font-size:12.5px; white-space:pre-wrap; word-break:break-word; margin:0}
+.status.ok{color:var(--ok)} .status.err{color:var(--red)} .status.busy{color:var(--sub)}
+.empty{color:var(--sub); font-size:12.5px; margin:0}
+</style>
+</head>
+<body>
+<header>
+  <a class="back-link" href="../" aria-label="ツール一覧に戻る">← 一覧</a>
+  <h1>PDFスタンプ<span class="tool-version" title="ツールのバージョン(更新した日付.その日の何回目の更新か)">v2026.11.30.1</span></h1>
+  <p>文字のスタンプを作ってPDFに押します。背景色・枠の色・形を変えられます。PDFは端末の外に送信しません。</p>
+</header>
+<main>
+  <!-- left: stamp editor -->
+  <section class="col">
+    <h2><span class="grow">スタンプ</span>
+      <button type="button" id="pNew" title="新しいスタンプを作る">新規</button>
+      <button type="button" id="pDup" title="選択中のスタンプを複製する">複製</button>
+      <button type="button" id="pDel" class="danger" title="選択中のスタンプを削除する">削除</button>
+    </h2>
+    <div class="presets" id="presets"></div>
+    <p class="hint">スタンプはこのブラウザに保存され、次に開いたときも使えます。</p>
+    <hr class="sep">
+    <div class="form">
+      <label for="fName">名前</label>
+      <input type="text" id="fName" placeholder="一覧での名前">
+      <label for="fText" style="align-self:start; padding-top:5px">文字</label>
+      <div>
+        <textarea id="fText" rows="2" placeholder="改行で複数行になります"></textarea>
+        <div class="row" style="margin-top:4px">
+          <select id="fDate" title="カーソル位置に今日の日付を入れる">
+            <option value="">今日の日付を挿入…</option>
+            <option value="ymd-dot"></option>
+            <option value="ymd-slash"></option>
+            <option value="ymd-kanji"></option>
+            <option value="reiwa-dot"></option>
+            <option value="reiwa-kanji"></option>
+          </select>
+        </div>
+      </div>
+      <label for="fFont">書体</label>
+      <div class="row">
+        <select id="fFont">
+          <option value="gothic">ゴシック</option>
+          <option value="mincho">明朝</option>
+        </select>
+        <label class="row" style="gap:4px; font-weight:400; color:var(--ink)"><input type="checkbox" id="fBold"> 太字</label>
+      </div>
+      <label for="fSize">文字の大きさ</label>
+      <div class="row"><input type="number" id="fSize" class="num" min="4" max="200" step="1"><span class="unit">pt</span>
+        <label for="fColor" class="unit" style="margin-left:8px">色</label><input type="color" id="fColor"></div>
+      <label for="fBg">背景</label>
+      <div class="row">
+        <label class="row" style="gap:4px"><input type="checkbox" id="fBgOn"><span class="unit">塗る</span></label>
+        <input type="color" id="fBg">
+        <span class="unit">濃さ</span><input type="range" id="fBgAlpha" min="0" max="100" step="5"><span class="unit" id="fBgAlphaV"></span>
+      </div>
+      <label for="fBorder">枠</label>
+      <div class="row">
+        <input type="color" id="fBorder">
+        <span class="unit">太さ</span><input type="number" id="fBorderW" class="num" min="0" max="20" step="0.5"><span class="unit">pt</span>
+        <label class="row" style="gap:4px"><input type="checkbox" id="fDouble"><span class="unit">二重</span></label>
+      </div>
+      <label for="fShape">形</label>
+      <select id="fShape">
+        <option value="rect">四角</option>
+        <option value="round">角丸</option>
+        <option value="ellipse">楕円</option>
+        <option value="circle">円</option>
+        <option value="none">枠なし(文字だけ)</option>
+      </select>
+      <label for="fPad">余白</label>
+      <div class="row"><input type="number" id="fPad" class="num" min="0" max="100" step="1"><span class="unit">pt(文字と枠の間)</span></div>
+      <label for="fRot">傾き</label>
+      <div class="row"><input type="range" id="fRot" min="-90" max="90" step="1"><input type="number" id="fRotN" class="num" min="-180" max="180" step="1"><span class="unit">°</span></div>
+      <label for="fOpacity">不透明度</label>
+      <div class="row"><input type="range" id="fOpacity" min="10" max="100" step="5"><span class="unit" id="fOpacityV"></span></div>
+    </div>
+    <p class="hint">傾きは左回りがプラスです。不透明度を下げると下の文字が透けて見えます。</p>
+    <div class="preview-box"><img id="preview" alt="スタンプのプレビュー"></div>
+  </section>
+
+  <!-- center: pages -->
+  <section class="col center">
+    <div class="toolbar">
+      <button type="button" id="openBtn">PDFを開く</button>
+      <span class="file-name" id="fileName"></span>
+      <button type="button" id="zoomOut" title="縮小">−</button>
+      <span class="zoom-val" id="zoomVal">—</span>
+      <button type="button" id="zoomIn" title="拡大">+</button>
+      <button type="button" id="zoomFit" title="幅に合わせる">幅に合わせる</button>
+    </div>
+    <div class="pages" id="pages">
+      <div class="dropzone" id="drop" tabindex="0" role="button">
+        <b>PDFをドロップ</b>またはクリックして選択
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+  </section>
+
+  <!-- right: placed stamps + export -->
+  <section class="col">
+    <h2>押したスタンプ</h2>
+    <p class="hint">ページをクリックすると、左で選んだスタンプをその位置に押します。押したスタンプはドラッグで移動、Delete キーで削除、矢印キーで 1pt ずつ(Shift で 10pt)動かせます。</p>
+    <ul class="placed" id="placed"></ul>
+    <p class="empty" id="placedEmpty">まだ押していません</p>
+    <div class="row">
+      <button type="button" id="allPages" disabled title="選択中のスタンプを、ほかの全ページの同じ位置にも押す">選択中を全ページに</button>
+      <button type="button" id="clearPlaced" class="danger" disabled>すべて取り消す</button>
+    </div>
+    <hr class="sep">
+    <h2>保存</h2>
+    <label class="hint" for="outName">ファイル名</label>
+    <input type="text" id="outName" placeholder="スタンプ済み.pdf">
+    <button type="button" class="primary" id="saveBtn" disabled>スタンプを押したPDFを保存</button>
+    <p class="status" id="status"></p>
+    <p class="hint">スタンプは画像(600dpi 相当)としてページの中身に描き込みます。注釈ではないので、受け取った側で動かしたり消したりできず、システムに登録しても消えません。スタンプの文字は検索・コピーの対象になりません。</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+// ---- stamp presets ------------------------------------------------------
+const STORE_KEY = "pdf-stamp.presets.v1";
+const EXPORT_DPI = 600;
+const FONT_FAMILY = {
+  gothic: '"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
+  mincho: '"Zen Old Mincho","Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif',
+};
+const DEFAULTS = {
+  name:"", text:"", font:"gothic", bold:true, size:16, color:"#d32f2f",
+  bgOn:false, bgColor:"#ffffff", bgAlpha:100, borderColor:"#d32f2f", borderWidth:1.5, double:false,
+  shape:"rect", padding:4, rotate:0, opacity:100,
+};
+function samplePresets(){
+  return [
+    {...DEFAULTS, name:"承認", text:"承認", shape:"circle", size:14, padding:3, borderWidth:1.5, font:"mincho"},
+    {...DEFAULTS, name:"確認済", text:"確認済", color:"#1565c0", borderColor:"#1565c0", shape:"round"},
+    {...DEFAULTS, name:"社外秘", text:"社外秘", size:18, color:"#ffffff", bgOn:true, bgColor:"#c62828", borderColor:"#c62828", borderWidth:0},
+    {...DEFAULTS, name:"下書き", text:"下書き", size:40, color:"#9e9e9e", borderColor:"#9e9e9e", borderWidth:3, rotate:30, opacity:50, padding:6},
+  ].map(p => ({...p, id: newId()}));
+}
+function newId(){ return Math.random().toString(36).slice(2, 10); }
+
+let presets = [];
+let activeId = null;
+try{
+  const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+  if(Array.isArray(s) && s.length) presets = s.map(p => ({...DEFAULTS, ...p}));
+}catch(_){}
+if(!presets.length) presets = samplePresets();
+activeId = presets[0].id;
+function savePresets(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(presets)); }catch(_){} }
+const presetById = id => presets.find(p => p.id === id);
+const activePreset = () => presetById(activeId);
+
+function hexToRgba(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;
+}
+
+// Geometry of a stamp in pt (unrotated). Measured with the real font.
+function stampFont(p, pxSize){
+  return `${p.bold ? 700 : 400} ${pxSize}px ${FONT_FAMILY[p.font] || FONT_FAMILY.gothic}`;
+}
+async function ensureFont(p){
+  try{ await document.fonts.load(stampFont(p, 32), p.text || "あ"); }catch(_){}
+}
+function layoutStamp(p){
+  const c = document.createElement("canvas").getContext("2d");
+  const M = 10;                                  // measure at 10x for precision
+  c.font = stampFont(p, p.size * M);
+  const lines = (p.text || " ").split("\n");
+  const lineH = p.size * 1.25;
+  let textW = 0;
+  for(const ln of lines) textW = Math.max(textW, c.measureText(ln).width / M);
+  textW = Math.max(textW, p.size * 0.5);
+  const textH = lineH * lines.length - (lineH - p.size);   // no extra leading after the last line
+  const ref = c.measureText("国Ag");
+  const asc = (ref.actualBoundingBoxAscent || p.size * M * 0.8) / M;
+  const desc = (ref.actualBoundingBoxDescent || p.size * M * 0.2) / M;
+  const hasFrame = p.shape !== "none";
+  const bw = hasFrame ? Math.max(0, +p.borderWidth || 0) : 0;
+  const dbl = hasFrame && p.double && bw > 0;
+  const ring = dbl ? bw * 3 : bw;                // double = line, gap, line
+  const pad = Math.max(0, +p.padding || 0);
+  let iw = textW + pad * 2, ih = textH + pad * 2;
+  if(p.shape === "ellipse"){ iw *= Math.SQRT2; ih *= Math.SQRT2; }
+  if(p.shape === "circle"){ const d = Math.hypot(iw, ih); iw = ih = d; }
+  return {lines, lineH, textH, asc, desc, bw, dbl, ring, w: iw + ring * 2, h: ih + ring * 2};
+}
+
+function shapePath(ctx, shape, x, y, w, h){
+  ctx.beginPath();
+  if(shape === "ellipse" || shape === "circle"){
+    ctx.ellipse(x + w/2, y + h/2, Math.max(0, w/2), Math.max(0, h/2), 0, 0, Math.PI * 2);
+  }else if(shape === "round"){
+    const r = Math.min(w, h) * 0.25;
+    if(ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else{
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+  }else{
+    ctx.rect(x, y, w, h);
+  }
+}
+
+// Draws the stamp (without rotation / overall opacity) on a canvas.
+// scale = device pixels per pt.
+function drawStamp(p, scale){
+  const L = layoutStamp(p);
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.ceil(L.w * scale));
+  cv.height = Math.max(1, Math.ceil(L.h * scale));
+  const ctx = cv.getContext("2d");
+  ctx.scale(cv.width / L.w, cv.height / L.h);
+  const shape = p.shape === "none" ? "rect" : p.shape;
+  if(p.bgOn){
+    shapePath(ctx, shape, L.bw / 2, L.bw / 2, L.w - L.bw, L.h - L.bw);
+    ctx.fillStyle = hexToRgba(p.bgColor, p.bgAlpha / 100);
+    ctx.fill();
+  }
+  if(L.bw > 0){
+    ctx.strokeStyle = p.borderColor;
+    ctx.lineWidth = L.bw;
+    shapePath(ctx, shape, L.bw / 2, L.bw / 2, L.w - L.bw, L.h - L.bw);
+    ctx.stroke();
+    if(L.dbl){
+      const o = L.bw * 2.5;
+      shapePath(ctx, shape, o, o, L.w - o * 2, L.h - o * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = p.color;
+  ctx.font = stampFont(p, p.size);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  const top = (L.h - L.textH) / 2;
+  L.lines.forEach((ln, i) => {
+    const mid = top + i * L.lineH + p.size / 2;
+    ctx.fillText(ln, L.w / 2, mid + (L.asc - L.desc) / 2);
+  });
+  return {canvas: cv, w: L.w, h: L.h};
+}
+
+// Screen images per preset: {url, w, h}
+const stampCache = new Map();
+async function refreshStampImage(p){
+  await ensureFont(p);
+  const r = drawStamp(p, 4 * (window.devicePixelRatio || 1));
+  const ent = {url: r.canvas.toDataURL("image/png"), w: r.w, h: r.h};
+  stampCache.set(p.id, ent);
+  return ent;
+}
+
+// ---- preset UI ---------------------------------------------------------
+function renderPresetList(){
+  const box = $("presets");
+  box.innerHTML = "";
+  for(const p of presets){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "preset" + (p.id === activeId ? " active" : "");
+    b.title = p.name || p.text;
+    const img = document.createElement("img");
+    img.alt = p.name || p.text;
+    const c = stampCache.get(p.id);
+    if(c) img.src = c.url;
+    b.appendChild(img);
+    b.onclick = () => { activeId = p.id; renderPresetList(); loadForm(); };
+    box.appendChild(b);
+  }
+  $("pDel").disabled = presets.length <= 1;
+}
+
+const F = {
+  name:"fName", text:"fText", font:"fFont", bold:"fBold", size:"fSize", color:"fColor",
+  bgOn:"fBgOn", bgColor:"fBg", bgAlpha:"fBgAlpha", borderColor:"fBorder", borderWidth:"fBorderW",
+  double:"fDouble", shape:"fShape", padding:"fPad", rotate:"fRot", opacity:"fOpacity",
+};
+function loadForm(){
+  const p = activePreset();
+  for(const [k, id] of Object.entries(F)){
+    const el = $(id);
+    if(el.type === "checkbox") el.checked = !!p[k]; else el.value = p[k];
+  }
+  $("fRotN").value = p.rotate;
+  syncFormLabels();
+  updatePreview();
+}
+function syncFormLabels(){
+  $("fBgAlphaV").textContent = $("fBgAlpha").value + "%";
+  $("fOpacityV").textContent = $("fOpacity").value + "%";
+  const p = activePreset();
+  $("fBg").disabled = $("fBgAlpha").disabled = !p.bgOn;
+  const framed = p.shape !== "none";
+  $("fBorder").disabled = $("fBorderW").disabled = $("fDouble").disabled = !framed;
+}
+function readForm(){
+  const p = activePreset();
+  const num = (id, lo, hi, def) => { const v = parseFloat($(id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+  p.name = $("fName").value;
+  p.text = $("fText").value;
+  p.font = $("fFont").value;
+  p.bold = $("fBold").checked;
+  p.size = num("fSize", 4, 200, DEFAULTS.size);
+  p.color = $("fColor").value;
+  p.bgOn = $("fBgOn").checked;
+  p.bgColor = $("fBg").value;
+  p.bgAlpha = num("fBgAlpha", 0, 100, 100);
+  p.borderColor = $("fBorder").value;
+  p.borderWidth = num("fBorderW", 0, 20, DEFAULTS.borderWidth);
+  p.double = $("fDouble").checked;
+  p.shape = $("fShape").value;
+  p.padding = num("fPad", 0, 100, DEFAULTS.padding);
+  p.rotate = num("fRot", -180, 180, 0);
+  p.opacity = num("fOpacity", 10, 100, 100);
+}
+
+let previewSeq = 0;
+async function updatePreview(){
+  const p = activePreset();
+  const seq = ++previewSeq;
+  const ent = await refreshStampImage(p);
+  if(seq !== previewSeq) return;
+  const img = $("preview");
+  img.src = ent.url;
+  // preview at 2 px per pt, shown with the stamp's tilt and opacity
+  img.style.width = (ent.w * 2) + "px";
+  img.style.transform = `rotate(${-p.rotate}deg)`;
+  img.style.opacity = p.opacity / 100;
+  renderPresetList();
+  refreshOverlaysFor(p.id);
+}
+
+function onFormInput(e){
+  if(e && e.target === $("fRotN")) $("fRot").value = $("fRotN").value;
+  readForm();
+  if(e && e.target === $("fRot")) $("fRotN").value = activePreset().rotate;
+  syncFormLabels();
+  savePresets();
+  updatePreview();
+}
+for(const id of [...Object.values(F), "fRotN"]){
+  $(id).addEventListener("input", onFormInput);
+  $(id).addEventListener("change", onFormInput);
+}
+
+// date insertion
+function dateStrings(){
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
+  const r = y - 2018;   // 令和 1 = 2019
+  return {
+    "ymd-dot": `${y}.${m}.${dd}`,
+    "ymd-slash": `${y}/${String(m).padStart(2,"0")}/${String(dd).padStart(2,"0")}`,
+    "ymd-kanji": `${y}年${m}月${dd}日`,
+    "reiwa-dot": `R${r}.${m}.${dd}`,
+    "reiwa-kanji": `令和${r}年${m}月${dd}日`,
+  };
+}
+function fillDateOptions(){
+  const ds = dateStrings();
+  for(const o of $("fDate").options) if(o.value) o.textContent = ds[o.value];
+}
+fillDateOptions();
+$("fDate").addEventListener("focus", fillDateOptions);
+$("fDate").addEventListener("change", () => {
+  const v = $("fDate").value;
+  if(!v) return;
+  const t = $("fText"), s = dateStrings()[v];
+  const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a;
+  t.value = t.value.slice(0, a) + s + t.value.slice(b);
+  t.selectionStart = t.selectionEnd = a + s.length;
+  $("fDate").value = "";
+  t.focus();
+  onFormInput();
+});
+
+$("pNew").onclick = () => {
+  const p = {...DEFAULTS, id:newId(), name:"新しいスタンプ", text:"スタンプ"};
+  presets.push(p); activeId = p.id; savePresets(); loadForm();
+  $("fText").select(); $("fText").focus();
+};
+$("pDup").onclick = () => {
+  const src = activePreset();
+  const p = {...src, id:newId(), name:(src.name || src.text) + " のコピー"};
+  presets.splice(presets.indexOf(src) + 1, 0, p); activeId = p.id; savePresets(); loadForm();
+};
+$("pDel").onclick = () => {
+  if(presets.length <= 1) return;
+  const p = activePreset();
+  const used = placements.filter(pl => pl.presetId === p.id).length;
+  const msg = used
+    ? `スタンプ「${p.name || p.text}」を削除します。このスタンプを押した ${used} か所も取り消されます。よろしいですか?`
+    : `スタンプ「${p.name || p.text}」を削除します。よろしいですか?`;
+  if(!confirm(msg)) return;
+  for(const pl of placements.filter(pl => pl.presetId === p.id)) removePlacement(pl, true);
+  const i = presets.indexOf(p);
+  presets.splice(i, 1);
+  stampCache.delete(p.id);
+  activeId = presets[Math.min(i, presets.length - 1)].id;
+  savePresets(); loadForm(); renderPlacedList();
+};
+
+// ---- PDF view ----------------------------------------------------------
+let srcBytes = null, srcName = "", pdfDoc = null;
+let pages = [];          // {num, proxy, vw, vh, rotate, wrap, canvas, renderedZoom, rendering}
+let zoom = 1, fitMode = true;
+let placements = [];     // {id, page, presetId, fx, fy, el}
+let selected = null;
+
+function setStatus(cls, text){ const s = $("status"); s.className = "status " + cls; s.textContent = text; }
+
+async function openFile(file){
+  if(!file) return;
+  if(!/\.pdf$/i.test(file.name) && file.type !== "application/pdf"){ setStatus("err", "PDFファイルを選んでください"); return; }
+  if(placements.length && !confirm("押したスタンプを取り消して、別のPDFを開きます。よろしいですか?")) return;
+  setStatus("busy", "読み込み中…");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // pdf-lib must be able to write it; encrypted files would come out blank
+  try{
+    await PDFLib.PDFDocument.load(bytes, {updateMetadata:false});
+  }catch(e){
+    const enc = e && /encrypt/i.test(e.name + " " + e.message);
+    setStatus("err", enc
+      ? "暗号化されたPDFです。先に「PDFパスワード解除」ツールで解除してから開いてください。"
+      : "PDFとして読み込めませんでした: " + (e && e.message || e));
+    return;
+  }
+  let doc;
+  try{
+    doc = await pdfjsLib.getDocument({data: bytes.slice()}).promise;
+  }catch(e){
+    setStatus("err", "PDFを表示できませんでした: " + (e && e.message || e));
+    return;
+  }
+  if(pdfDoc) pdfDoc.destroy();
+  pdfDoc = doc; srcBytes = bytes; srcName = file.name;
+  placements = []; selected = null;
+  $("fileName").textContent = file.name;
+  $("outName").value = file.name.replace(/\.pdf$/i, "") + "_スタンプ.pdf";
+  const box = $("pages");
+  box.innerHTML = "";
+  pages = [];
+  for(let i = 1; i <= doc.numPages; i++){
+    const proxy = await doc.getPage(i);
+    const vp = proxy.getViewport({scale:1});
+    const wrap = document.createElement("div");
+    wrap.className = "page";
+    wrap.dataset.page = i;
+    const canvas = document.createElement("canvas");
+    const pno = document.createElement("span");
+    pno.className = "pno"; pno.textContent = `${i} / ${doc.numPages}`;
+    wrap.append(canvas, pno);
+    box.appendChild(wrap);
+    const pg = {num:i, proxy, vw:vp.width, vh:vp.height, rotate:proxy.rotate, wrap, canvas, renderedZoom:0, rendering:false};
+    pages.push(pg);
+    wrap.addEventListener("click", e => onPageClick(pg, e));
+    observer.observe(wrap);
+  }
+  fitMode = true;
+  applyZoom();
+  renderPlacedList();
+  setStatus("", "");
+  updateButtons();
+}
+
+const visible = new Set();
+const observer = new IntersectionObserver(entries => {
+  for(const en of entries){
+    const pg = pages.find(p => p.wrap === en.target);
+    if(!pg) continue;
+    if(en.isIntersecting){ visible.add(pg); renderPage(pg); } else visible.delete(pg);
+  }
+}, {root: $("pages"), rootMargin: "400px"});
+
+async function renderPage(pg){
+  if(pg.rendering || pg.renderedZoom === zoom) return;
+  pg.rendering = true;
+  const z = zoom;
+  try{
+    const dpr = window.devicePixelRatio || 1;
+    const vp = pg.proxy.getViewport({scale: z * dpr});
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    await pg.proxy.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+    cv.style.cssText = "";
+    pg.wrap.replaceChild(cv, pg.canvas);
+    pg.canvas = cv;
+    pg.renderedZoom = z;
+  }catch(e){ console.error(e); }
+  finally{
+    pg.rendering = false;
+    if(pg.renderedZoom !== zoom && visible.has(pg)) renderPage(pg);
+  }
+}
+
+function fitZoom(){
+  const box = $("pages");
+  const avail = box.clientWidth - 32 - 4;
+  const maxW = Math.max(...pages.map(p => p.vw));
+  return Math.max(0.1, Math.min(4, avail / maxW));
+}
+function applyZoom(){
+  if(!pages.length){ $("zoomVal").textContent = "—"; return; }
+  if(fitMode) zoom = fitZoom();
+  $("zoomVal").textContent = Math.round(zoom * 100) + "%";
+  for(const pg of pages){
+    pg.wrap.style.width = (pg.vw * zoom) + "px";
+    pg.wrap.style.height = (pg.vh * zoom) + "px";
+  }
+  for(const pl of placements) positionOverlay(pl);
+  for(const pg of visible) renderPage(pg);
+}
+const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+$("zoomIn").onclick = () => { if(!pages.length) return; fitMode = false; zoom = ZOOMS.find(z => z > zoom + 0.001) || 4; applyZoom(); };
+$("zoomOut").onclick = () => { if(!pages.length) return; fitMode = false; zoom = [...ZOOMS].reverse().find(z => z < zoom - 0.001) || 0.25; applyZoom(); };
+$("zoomFit").onclick = () => { fitMode = true; applyZoom(); };
+let resizeTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if(fitMode) applyZoom(); }, 150); });
+
+// ---- placements --------------------------------------------------------
+function onPageClick(pg, e){
+  if(e.target.closest(".stamp-el")) return;
+  const r = pg.wrap.getBoundingClientRect();
+  const pl = {id:newId(), page:pg.num, presetId:activeId, fx:(e.clientX - r.left) / r.width, fy:(e.clientY - r.top) / r.height};
+  addPlacement(pl);
+  select(pl);
+}
+
+function addPlacement(pl){
+  const el = document.createElement("div");
+  el.className = "stamp-el";
+  el.tabIndex = -1;
+  el.appendChild(document.createElement("img"));
+  pl.el = el;
+  pages[pl.page - 1].wrap.appendChild(el);
+  placements.push(pl);
+  attachDrag(pl);
+  positionOverlay(pl);
+  renderPlacedList();
+  updateButtons();
+}
+function removePlacement(pl, quiet){
+  pl.el.remove();
+  placements.splice(placements.indexOf(pl), 1);
+  if(selected === pl) selected = null;
+  if(!quiet){ renderPlacedList(); updateButtons(); }
+}
+function positionOverlay(pl){
+  const p = presetById(pl.presetId);
+  const c = stampCache.get(pl.presetId);
+  if(!p || !c) return;
+  const el = pl.el;
+  el.firstChild.src = c.url;
+  el.style.width = (c.w * zoom) + "px";
+  el.style.height = (c.h * zoom) + "px";
+  el.style.left = (pl.fx * 100) + "%";
+  el.style.top = (pl.fy * 100) + "%";
+  el.style.transform = `translate(-50%,-50%) rotate(${-p.rotate}deg)`;
+  el.style.opacity = p.opacity / 100;
+}
+function refreshOverlaysFor(presetId){
+  for(const pl of placements) if(pl.presetId === presetId) positionOverlay(pl);
+  if(placements.some(pl => pl.presetId === presetId)) renderPlacedList();
+}
+
+function select(pl){
+  if(selected) selected.el.classList.remove("sel");
+  selected = pl;
+  if(pl){
+    pl.el.classList.add("sel");
+    pl.el.focus({preventScroll:true});
+  }
+  renderPlacedList();
+  updateButtons();
+}
+
+function attachDrag(pl){
+  const el = pl.el;
+  let start = null;
+  el.addEventListener("pointerdown", e => {
+    if(e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    select(pl);
+    const r = pages[pl.page - 1].wrap.getBoundingClientRect();
+    start = {x:e.clientX, y:e.clientY, fx:pl.fx, fy:pl.fy, w:r.width, h:r.height};
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", e => {
+    if(!start) return;
+    pl.fx = Math.min(1, Math.max(0, start.fx + (e.clientX - start.x) / start.w));
+    pl.fy = Math.min(1, Math.max(0, start.fy + (e.clientY - start.y) / start.h));
+    positionOverlay(pl);
+  });
+  const end = () => { start = null; };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("click", e => e.stopPropagation());
+}
+
+document.addEventListener("keydown", e => {
+  if(!selected) return;
+  const t = e.target;
+  if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+  if(e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); removePlacement(selected); return; }
+  if(e.key === "Escape"){ select(null); return; }
+  const d = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
+  if(d){
+    e.preventDefault();
+    const pg = pages[selected.page - 1], step = e.shiftKey ? 10 : 1;
+    selected.fx = Math.min(1, Math.max(0, selected.fx + d[0] * step / pg.vw));
+    selected.fy = Math.min(1, Math.max(0, selected.fy + d[1] * step / pg.vh));
+    positionOverlay(selected);
+  }
+});
+
+function renderPlacedList(){
+  const ul = $("placed");
+  ul.innerHTML = "";
+  const sorted = placements.slice().sort((a, b) => a.page - b.page || a.fy - b.fy || a.fx - b.fx);
+  for(const pl of sorted){
+    const p = presetById(pl.presetId), c = stampCache.get(pl.presetId);
+    const li = document.createElement("li");
+    if(pl === selected) li.className = "sel";
+    li.innerHTML = `<span class="pg"></span><img alt=""><span class="nm"></span><button type="button" title="取り消す" aria-label="取り消す">×</button>`;
+    li.querySelector(".pg").textContent = "p." + pl.page;
+    if(c) li.querySelector("img").src = c.url;
+    li.querySelector(".nm").textContent = p ? (p.name || p.text) : "";
+    li.onclick = () => { select(pl); pl.el.scrollIntoView({block:"center", behavior:"smooth"}); };
+    li.querySelector("button").onclick = e => { e.stopPropagation(); removePlacement(pl); };
+    ul.appendChild(li);
+  }
+  $("placedEmpty").hidden = placements.length > 0;
+}
+function updateButtons(){
+  $("saveBtn").disabled = !pdfDoc || !placements.length;
+  $("clearPlaced").disabled = !placements.length;
+  $("allPages").disabled = !selected || pages.length < 2;
+}
+
+$("allPages").onclick = () => {
+  if(!selected) return;
+  const s = selected;
+  let n = 0;
+  for(const pg of pages){
+    if(pg.num === s.page) continue;
+    if(placements.some(pl => pl.page === pg.num && pl.presetId === s.presetId && Math.abs(pl.fx - s.fx) < 1e-4 && Math.abs(pl.fy - s.fy) < 1e-4)) continue;
+    addPlacement({id:newId(), page:pg.num, presetId:s.presetId, fx:s.fx, fy:s.fy});
+    n++;
+  }
+  setStatus("ok", n ? `ほかの ${n} ページにも押しました(ページの大きさが違う場合は、縦横の比率で同じ位置にしています)` : "全ページに押してあります");
+};
+$("clearPlaced").onclick = () => {
+  if(!confirm(`押したスタンプ ${placements.length} か所をすべて取り消します。よろしいですか?`)) return;
+  for(const pl of placements.slice()) removePlacement(pl, true);
+  renderPlacedList(); updateButtons();
+};
+
+// ---- export ------------------------------------------------------------
+function canvasToPng(cv){
+  return new Promise((res, rej) => cv.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a)), rej) : rej(new Error("画像を作れませんでした")), "image/png"));
+}
+
+async function exportPdf(){
+  if(!srcBytes || !placements.length) return;
+  $("saveBtn").disabled = true;
+  setStatus("busy", "書き出し中…");
+  try{
+    const {PDFDocument, degrees} = PDFLib;
+    const doc = await PDFDocument.load(srcBytes, {updateMetadata:false});
+    const embedded = new Map();
+    for(const pl of placements){
+      const p = presetById(pl.presetId);
+      if(!p) continue;
+      if(!embedded.has(p.id)){
+        await ensureFont(p);
+        const L = layoutStamp(p);
+        // 600 dpi, but keep the bitmap within a sane size
+        const scale = Math.min(EXPORT_DPI / 72, 6000 / Math.max(L.w, L.h));
+        const r = drawStamp(p, scale);
+        embedded.set(p.id, {img: await doc.embedPng(await canvasToPng(r.canvas)), w: r.w, h: r.h});
+      }
+      const em = embedded.get(p.id);
+      const pg = pages[pl.page - 1];
+      const vp = pg.proxy.getViewport({scale:1});
+      const [cx, cy] = vp.convertToPdfPoint(pl.fx * vp.width, pl.fy * vp.height);
+      // Page /Rotate turns the content clockwise on screen; counter it so the
+      // stamp looks as it did in the preview. pdf-lib rotates CCW about (x, y).
+      const phi = pg.rotate + p.rotate;
+      const t = phi * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t);
+      const x = cx - (em.w / 2 * cos - em.h / 2 * sin);
+      const y = cy - (em.w / 2 * sin + em.h / 2 * cos);
+      doc.getPage(pl.page - 1).drawImage(em.img, {
+        x, y, width: em.w, height: em.h, rotate: degrees(phi), opacity: p.opacity / 100,
+      });
+    }
+    const out = await doc.save();
+    let name = $("outName").value.trim() || "スタンプ済み.pdf";
+    if(!/\.pdf$/i.test(name)) name += ".pdf";
+    download(out, name);
+    setStatus("ok", `${placements.length} か所に押して保存しました → ${name}`);
+  }catch(e){
+    console.error(e);
+    setStatus("err", "書き出せませんでした: " + (e && e.message || e));
+  }finally{
+    updateButtons();
+  }
+}
+function download(bytes, name){
+  const url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+$("saveBtn").onclick = exportPdf;
+
+// ---- wiring ------------------------------------------------------------
+const fileInput = $("fileInput");
+$("openBtn").onclick = () => fileInput.click();
+$("drop").onclick = () => fileInput.click();
+$("drop").addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+fileInput.onchange = () => { openFile(fileInput.files[0]); fileInput.value = ""; };
+const pagesBox = $("pages");
+pagesBox.addEventListener("dragover", e => { e.preventDefault(); pagesBox.classList.add("drag-over"); });
+pagesBox.addEventListener("dragleave", e => { if(e.target === pagesBox) pagesBox.classList.remove("drag-over"); });
+pagesBox.addEventListener("drop", e => { e.preventDefault(); pagesBox.classList.remove("drag-over"); openFile(e.dataTransfer.files[0]); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => e.preventDefault());
+
+(async () => {
+  for(const p of presets) await refreshStampImage(p);
+  renderPresetList();
+  loadForm();
+  renderPlacedList();
+  updateButtons();
+  // web fonts may arrive after the first draw; redraw once they are in
+  document.fonts.ready.then(async () => {
+    for(const p of presets) await refreshStampImage(p);
+    renderPresetList();
+    for(const pl of placements) positionOverlay(pl);
+    updatePreview();
+  });
+})();
+</script>
+</body>
+</html>

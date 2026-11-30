@@ -14,6 +14,9 @@ tools/
 ├─ pdf-unlock/        ← PDFパスワード解除
 │   ├─ index.html
 │   └─ README.md
+├─ pdf-stamp/         ← PDFスタンプ
+│   ├─ index.html
+│   └─ README.md
 ├─ serial-monitor/    ← シリアル通信モニター
 │   ├─ index.html
 │   └─ README.md
