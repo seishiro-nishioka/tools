@@ -17,6 +17,9 @@ tools/
 ├─ pdf-stamp/         ← PDFスタンプ
 │   ├─ index.html
 │   └─ README.md
+├─ et-xlsx/           ← .et ⇄ .xlsx 変換
+│   ├─ index.html
+│   └─ README.md
 ├─ serial-monitor/    ← シリアル通信モニター
 │   ├─ index.html
 │   └─ README.md
@@ -81,6 +84,7 @@ git push origin v2026.11.27.1
 | [zoom-pip](zoom-pip/) | 動画の一部を枠で囲み、拡大映像をピクチャインピクチャで重ねて書き出すツール |
 | [pdf-split-merge](pdf-split-merge/) | PDFをページ単位に分解して並べ替え、PDF/PNG/JPGとして書き出すツール |
 | [pdf-text-extract](pdf-text-extract/) | PDFに埋め込まれた文字データだけを抽出するツール(OCRではなくテキスト層の解析、罫線表のCSV化・Excel出力にも対応) |
+| [et-xlsx](et-xlsx/) | WPS Spreadsheets の .et と Excel の .xlsx を相互に変換するツール(値・数式・表示形式・結合セル・列幅。.xlsx → .et では数式は値になる) |
 | [serial-monitor](serial-monitor/) | マイコンなどのシリアルポートをポート/ボーレート指定で読み書きするツール(Web Serial API) |
 | [cad2d](cad2d/) | 点・線分・円を配置し、SolveSpaceの幾何拘束ソルバーで正確に組み立てる簡易2D CAD |
 | [overlay-camera](overlay-camera/) | 基準写真をカメラ映像に半透明で重ね、同じ角度・距離・画角で撮り直すカメラ(差分・輪郭表示、前後比較画像の書き出し) |

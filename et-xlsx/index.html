@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>.et ⇄ .xlsx 変換</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F4; --panel:#FFFFFF; --ink:#1B2733; --sub:#5A6878; --line:#CBD4DE;
+  --red:#E0301E; --blue:#2B5C8A; --blue-ink:#FFFFFF; --ok:#1E7A46; --warn:#9A6200;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141A21; --panel:#1C242D; --ink:#E6ECF2; --sub:#9AA8B6; --line:#33404D;
+    --red:#FF5040; --blue:#5B93C9; --blue-ink:#0E1620; --ok:#4CC27E; --warn:#E0A94A;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  font-size:14.5px; line-height:1.5;
+}
+header{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:12px 18px 6px; max-width:860px; margin:0 auto}
+.back-link{
+  flex:none; display:inline-flex; align-items:center; gap:4px;
+  font-size:12.5px; color:var(--sub); text-decoration:none;
+  padding:4px 9px; border-radius:5px; border:1px solid var(--line);
+}
+.back-link:hover{border-color:var(--blue); color:var(--ink)}
+h1{margin:0; font-size:19px; font-weight:700; letter-spacing:.02em}
+.tool-version{margin-left:8px; font-size:11px; font-weight:500; color:var(--sub)}
+header p{margin:0; color:var(--sub); font-size:12.5px; flex-basis:100%}
+
+main{max-width:860px; margin:0 auto; padding:8px 18px 32px; display:flex; flex-direction:column; gap:12px}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; display:flex; flex-direction:column; gap:10px}
+
+.dropzone{
+  border:2px dashed var(--line); border-radius:8px; padding:22px 10px; text-align:center;
+  color:var(--sub); font-size:12.5px; cursor:pointer;
+}
+.dropzone:hover, .dropzone.drag-over{background:var(--bg); border-color:var(--blue)}
+.dropzone b{display:block; color:var(--ink); font-size:14px; margin-bottom:2px}
+
+button{
+  font:inherit; font-size:13.5px; border-radius:6px; padding:7px 14px; cursor:pointer;
+  border:1px solid var(--line); background:var(--panel); color:var(--ink);
+}
+button:hover:not(:disabled){border-color:var(--blue)}
+button.primary{background:var(--blue); border-color:var(--blue); color:var(--blue-ink); font-weight:700}
+button:disabled{opacity:.5; cursor:default}
+.actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.hint{font-size:12px; color:var(--sub); margin:0}
+.hint ul{margin:2px 0 0; padding-left:18px}
+
+.files{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+.file{border:1px solid var(--line); border-radius:6px; padding:9px 10px; display:flex; flex-direction:column; gap:6px}
+.file-head{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.file-name{font-weight:700; word-break:break-all; flex:1; min-width:180px}
+.file-size{font-size:12px; color:var(--sub)}
+.dir{font-size:11.5px; color:var(--sub); border:1px solid var(--line); border-radius:4px; padding:1px 6px; white-space:nowrap}
+.status{font-size:12.5px; white-space:pre-wrap; word-break:break-word}
+.status.ok{color:var(--ok)} .status.err{color:var(--red)} .status.warn{color:var(--warn)} .status.busy{color:var(--sub)}
+.file button{padding:4px 10px; font-size:12.5px}
+.remove{border:none; background:none; color:var(--sub); font-size:16px; padding:0 4px}
+.empty{color:var(--sub); font-size:12.5px; text-align:center; margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="back-link" href="../" aria-label="ツール一覧に戻る">← 一覧</a>
+  <h1>.et ⇄ .xlsx 変換<span class="tool-version" title="ツールのバージョン(更新した日付.その日の何回目の更新か)">v2026.12.08.1</span></h1>
+  <p>WPS Spreadsheets の .et と Excel の .xlsx を相互に変換します。.et を入れると .xlsx に、.xlsx を入れると .et になります。ファイルは端末の外に送信しません。</p>
+</header>
+<main>
+  <section class="card">
+    <div class="dropzone" id="drop" tabindex="0" role="button">
+      <b>.et / .xlsx をドロップ</b>またはクリックして選択(複数可、.ett・.xls・.xlsm も可)
+    </div>
+    <input type="file" id="fileInput" accept=".et,.ett,.xlsx,.xlsm,.xls" multiple hidden>
+    <div class="actions">
+      <button type="button" class="primary" id="zipAll" disabled>変換済みをZIPで保存</button>
+      <button type="button" id="clearAll" disabled>一覧を空にする</button>
+      <span class="hint" id="engineState">SheetJS を読み込み中…</span>
+    </div>
+    <div class="hint">変換されるのは、セルの値・表示形式(日付・桁区切りなど)・結合セル・列幅・行の高さ・シート名と非表示シートです。次のものは引き継がれません。
+      <ul>
+        <li>.xlsx → .et の数式(計算結果の値として保存されます。.et → .xlsx では数式も引き継ぎます)</li>
+        <li>文字の色・フォント・塗りつぶし・罫線などの書式</li>
+        <li>画像・グラフ・図形、コメント、条件付き書式、入力規則、マクロ</li>
+      </ul>
+    </div>
+  </section>
+  <section class="card">
+    <ul class="files" id="files"></ul>
+    <p class="empty" id="empty">ファイルはまだありません</p>
+  </section>
+</main>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const items = [];   // {file, state, out, outName, el}
+
+// ---- conversion --------------------------------------------------------
+// WPS .et is BIFF8 (the Excel 97-2003 .xls binary) with WPS-specific extra
+// records, so SheetJS reads it as .xls. For the other direction a BIFF8 file
+// is written and given the .et extension; WPS opens it as its own format.
+const TO_XLSX = /\.(et|ett|xls)$/i;
+const TO_ET = /\.(xlsx|xlsm)$/i;
+
+function sniff(b){
+  if(b.length >= 8 && b[0]===0xD0 && b[1]===0xCF && b[2]===0x11 && b[3]===0xE0) return "cfb";  // OLE2 (.xls/.et)
+  if(b.length >= 4 && b[0]===0x50 && b[1]===0x4B) return "zip";                                // OOXML (.xlsx)
+  return "other";
+}
+
+function convert(bytes, name){
+  const toXlsx = TO_XLSX.test(name);
+  const kind = sniff(bytes);
+  if(kind === "other") throw new Error("表計算ファイルとして認識できませんでした(拡張子と中身が合っていないか、壊れている可能性があります)");
+  let wb;
+  try{
+    wb = XLSX.read(bytes, {type:"array", cellFormula:true, cellNF:true, cellDates:false, cellStyles:true, sheetStubs:false});
+  }catch(e){
+    const m = String(e && e.message || e);
+    if(/password|encrypt/i.test(m)) throw new Error("パスワードで保護されたファイルは変換できません。WPS / Excel でパスワードを外してから入れてください");
+    throw new Error("読み込めませんでした: " + m);
+  }
+  const notes = [];
+  if(!toXlsx){
+    // BIFF8 limits: 65,536 rows x 256 columns, 31-char sheet names.
+    for(const sn of wb.SheetNames){
+      const ref = wb.Sheets[sn]["!ref"];
+      if(!ref) continue;
+      const r = XLSX.utils.decode_range(ref);
+      if(r.e.r >= 65536 || r.e.c >= 256){
+        notes.push(`シート「${sn}」は .et (xls 形式) の上限 65,536 行 × 256 列(IV 列)を超えるため、超えた部分は切り捨てられます`);
+      }
+    }
+    // The BIFF8 writer cannot encode formulas from .xlsx; they are saved as their last calculated values.
+    let nf = 0;
+    for(const sn of wb.SheetNames){
+      const ws = wb.Sheets[sn];
+      for(const k in ws) if(k[0] !== "!" && ws[k] && ws[k].f) nf++;
+    }
+    if(nf) notes.push(`数式 ${nf} 個は、最後に計算された結果の値として保存されます(.et では数式になりません)`);
+  }
+  if(toXlsx && (wb.vbaraw || /\.xlsm$/i.test(name))) notes.push("マクロは引き継がれません");
+  const out = XLSX.write(wb, {type:"array", bookType: toXlsx ? "xlsx" : "biff8", compression:true, cellStyles:true});
+  const base = name.replace(/\.[^.]+$/, "");
+  return {
+    out: new Uint8Array(out),
+    outName: base + (toXlsx ? ".xlsx" : ".et"),
+    sheets: wb.SheetNames.length,
+    notes,
+    mismatch: (toXlsx && kind !== "cfb" && !/\.xls$/i.test(name)) ? "拡張子は .et ですが、中身は xlsx 形式でした" : null,
+  };
+}
+
+// ---- UI ----------------------------------------------------------------
+function fmtSize(n){
+  return n < 1024 ? n + " B" : n < 1048576 ? (n/1024).toFixed(1) + " KB" : (n/1048576).toFixed(1) + " MB";
+}
+function setStatus(it, cls, text){
+  const s = it.el.querySelector(".status");
+  s.className = "status " + cls;
+  s.textContent = text;
+}
+function refreshButtons(){
+  $("zipAll").disabled = items.filter(it => it.state === "done").length < 2;
+  $("clearAll").disabled = items.length === 0;
+  $("empty").hidden = items.length > 0;
+}
+
+function addFiles(fileList){
+  for(const file of fileList){
+    const toXlsx = TO_XLSX.test(file.name), toEt = TO_ET.test(file.name);
+    if(!toXlsx && !toEt) continue;
+    const it = {file, state:"pending", out:null, outName:null};
+    const li = document.createElement("li");
+    li.className = "file";
+    li.innerHTML = `
+      <div class="file-head">
+        <span class="file-name"></span><span class="dir"></span><span class="file-size"></span>
+        <button type="button" class="dl" hidden>保存</button>
+        <button type="button" class="remove" aria-label="一覧から外す" title="一覧から外す">×</button>
+      </div>
+      <div class="status busy">待機中</div>`;
+    li.querySelector(".file-name").textContent = file.name;
+    li.querySelector(".dir").textContent = toXlsx ? "→ .xlsx" : "→ .et";
+    li.querySelector(".file-size").textContent = fmtSize(file.size);
+    li.querySelector(".dl").onclick = () => download(it.out, it.outName);
+    li.querySelector(".remove").onclick = () => {
+      items.splice(items.indexOf(it), 1); li.remove(); refreshButtons();
+    };
+    it.el = li;
+    items.push(it);
+    $("files").appendChild(li);
+    if(window.XLSX) processItem(it);
+  }
+  refreshButtons();
+}
+
+async function processItem(it){
+  it.state = "busy";
+  setStatus(it, "busy", "変換中…");
+  try{
+    const bytes = new Uint8Array(await it.file.arrayBuffer());
+    await new Promise(r => setTimeout(r, 0));   // let the status paint
+    const r = convert(bytes, it.file.name);
+    it.state = "done"; it.out = r.out; it.outName = r.outName;
+    it.el.querySelector(".dl").hidden = false;
+    const extra = [r.mismatch, ...r.notes].filter(Boolean);
+    setStatus(it, extra.length ? "warn" : "ok",
+      `変換しました → ${r.outName}(${r.sheets} シート、${fmtSize(r.out.length)})` + (extra.length ? "\n注意: " + extra.join("\n注意: ") : ""));
+  }catch(e){
+    it.state = "error";
+    setStatus(it, "err", String(e && e.message || e));
+  }finally{
+    refreshButtons();
+  }
+}
+
+const MIME = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  et: "application/octet-stream",
+};
+function download(bytes, name){
+  const ext = name.split(".").pop().toLowerCase();
+  const url = URL.createObjectURL(new Blob([bytes], {type: MIME[ext] || "application/octet-stream"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function zipAll(){
+  const zip = new JSZip();
+  const used = new Set();
+  for(const it of items){
+    if(it.state !== "done") continue;
+    let name = it.outName, n = 2;
+    while(used.has(name)) name = it.outName.replace(/(\.[^.]+)$/, `(${n++})$1`);
+    used.add(name);
+    zip.file(name, it.out);
+  }
+  const blob = await zip.generateAsync({type:"uint8array"});
+  const url = URL.createObjectURL(new Blob([blob], {type:"application/zip"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = "変換済み.zip";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// ---- wiring ------------------------------------------------------------
+const drop = $("drop"), fileInput = $("fileInput");
+drop.onclick = () => fileInput.click();
+drop.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ""; };
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("drag-over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("drag-over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("drag-over"); addFiles(e.dataTransfer.files); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => e.preventDefault());
+$("zipAll").onclick = zipAll;
+$("clearAll").onclick = () => { items.length = 0; $("files").innerHTML = ""; refreshButtons(); };
+
+refreshButtons();
+$("engineState").textContent = window.XLSX ? "" : "SheetJS を読み込めませんでした(ネットワークを確認して再読み込みしてください)";
+</script>
+</body>
+</html>
