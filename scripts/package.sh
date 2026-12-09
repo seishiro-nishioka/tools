@@ -3,7 +3,7 @@
 #   scripts/package.sh [out_dir]   (default: dist)
 # Outputs:
 #   <tool>.zip      one tool (the <tool>/ folder)
-#   tools-all.zip   all tools + the list page (index.html, README.md)
+#   tools-all.zip   all tools + the list page (index.html, README.md, icons)
 #   notes.md        release notes (tool name and version)
 set -euo pipefail
 
@@ -34,7 +34,7 @@ done
 # resolve to index.html there). The sources for GitHub Pages stay untouched.
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-cp index.html README.md "$stage/"
+cp index.html README.md icon.svg icon-*.png manifest.webmanifest "$stage/"
 for t in "${tools[@]}"; do
   cp -r "$t" "$stage/"
   sed -i 's#href="\.\./"#href="../index.html"#g' "$stage/$t/index.html"
@@ -49,7 +49,7 @@ for t in "${tools[@]}"; do
   echo "| [$t]($repo_url/tree/main/$t) | ${ver:--} | \`$t.zip\` |" >> "$out/notes.md"
 done
 
-zip -qr -X "$out/tools-all.zip" index.html README.md "${tools[@]}" -x '*.DS_Store' -x '*/.*'
+zip -qr -X "$out/tools-all.zip" index.html README.md icon.svg icon-*.png manifest.webmanifest "${tools[@]}" -x '*.DS_Store' -x '*/.*'
 echo >> "$out/notes.md"
 echo "全ツールをまとめた \`tools-all.zip\` もあります (展開後の \`index.html\` が一覧ページ)。" >> "$out/notes.md"
 
