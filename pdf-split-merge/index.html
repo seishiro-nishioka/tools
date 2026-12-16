@@ -147,7 +147,7 @@ h2{font-size:14.5px; margin:0; font-weight:700; display:flex; align-items:center
 
 .deck-grid{
   display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:16px 18px;
-  align-content:start; min-height:240px; padding:4px; flex:1;
+  align-content:start; min-height:240px; padding:4px; flex:1; user-select:none;
 }
 .deck-grid.is-empty{align-content:stretch}
 .deck-empty{
@@ -181,6 +181,19 @@ h2{font-size:14.5px; margin:0; font-weight:700; display:flex; align-items:center
   display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;
 }
 .page-delete:hover{background:var(--red)}
+/* 複数選択(エクスプローラーと同じ操作: クリック / Ctrl+クリック / Shift+クリック / 余白からの範囲ドラッグ) */
+.editor{position:relative}
+.page-card.selected .page-thumb-wrap{border-color:var(--blue); box-shadow:0 0 0 2px var(--blue)}
+.page-card.selected .page-num{background:var(--blue)}
+.page-card.dragging{opacity:.4}
+.select-band{
+  position:absolute; z-index:5; pointer-events:none; border:1px solid var(--blue);
+  background:color-mix(in srgb, var(--blue) 15%, transparent);
+}
+.drag-count{
+  position:fixed; top:-1000px; left:-1000px; padding:6px 12px; border-radius:14px;
+  background:var(--blue); color:#fff; font-size:13px; font-weight:600; white-space:nowrap;
+}
 .page-card.insert-before::before,
 .page-card.insert-after::after{
   content:""; position:absolute; top:0; bottom:0; width:4px; background:var(--red); border-radius:2px; z-index:2;
@@ -336,7 +349,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
 <body>
 <header>
   <div class="header-row">
-    <h1><span class="mark" aria-hidden="true"></span>PDF分割・結合ツール<span class="tool-version" title="ツールのバージョン(更新した日付.その日の何回目の更新か)">v2026.10.26.2</span></h1>
+    <h1><span class="mark" aria-hidden="true"></span>PDF分割・結合ツール<span class="tool-version" title="ツールのバージョン(更新した日付.その日の何回目の更新か)">v2026.12.16.1</span></h1>
     <div class="header-actions">
       <button id="securityInfoBtn" class="ghost-btn header-action">🔒 セキュリティ</button>
       <button id="licenseInfoBtn" class="ghost-btn header-action2">📄 ライセンス</button>
@@ -368,7 +381,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
       <p class="hint" id="deckCount"></p>
       <button id="clearDeck" class="ghost-btn" disabled>編集領域を空にする</button>
     </div>
-    <p class="icon-legend">各ページのボタン: <b>↻</b>回転 / <b>×</b>削除</p>
+    <p class="icon-legend">各ページのボタン: <b>↻</b>回転 / <b>×</b>削除 ・ 複数選択: クリック / Ctrl+クリック / Shift+クリック / 余白からドラッグで範囲選択(選択したページはまとめてドラッグで移動、↻でまとめて回転、Deleteキーでまとめて削除、Ctrl+Aですべて選択)</p>
     <div class="deck-grid" id="deckGrid"></div>
   </section>
 
@@ -597,6 +610,8 @@ button:disabled{opacity:.45; cursor:not-allowed}
 
   const mediaListEl = $('mediaList'), mediaPoolEl = $('mediaPool');
   const deckGrid = $('deckGrid'), deckCountEl = $('deckCount'), clearDeckBtn = $('clearDeck');
+  const selectedIds = new Set(); // 編集領域で選択中のページ(deck の id)
+  let anchorId = null;           // Shift+クリックの範囲選択の起点
   const exportBtn = $('exportBtn'), progEl = $('prog'), statusEl = $('status');
   const compressRow = $('compressRow');
   let compressLevel = 'off';
@@ -1961,6 +1976,10 @@ button:disabled{opacity:.45; cursor:not-allowed}
   }
 
   function renderDeck(){
+    // 削除されたページを選択状態から外す
+    const alive = new Set(deck.map(d => d.id));
+    for (const id of [...selectedIds]) if (!alive.has(id)) selectedIds.delete(id);
+    if (anchorId && !alive.has(anchorId)) anchorId = null;
     deckGrid.innerHTML = '';
     deckGrid.classList.toggle('is-empty', !deck.length);
     if (!deck.length){
@@ -1978,7 +1997,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
     } else {
       deck.forEach((entry, i) => {
         const card = document.createElement('div');
-        card.className = 'page-card';
+        card.className = 'page-card' + (selectedIds.has(entry.id) ? ' selected' : '');
         card.draggable = true;
         card.dataset.deckId = entry.id;
 
@@ -1998,9 +2017,13 @@ button:disabled{opacity:.45; cursor:not-allowed}
         rotateBtn.type = 'button';
         rotateBtn.className = 'page-rotate';
         rotateBtn.setAttribute('aria-label', `${i + 1}ページ目を回転`);
-        rotateBtn.title = '90°回転';
+        rotateBtn.title = '90°回転(選択中のページに含まれる場合は選択中のページをまとめて回転)';
         rotateBtn.textContent = '↻';
-        rotateBtn.addEventListener('click', e => { e.stopPropagation(); rotateDeckEntry(entry.id); });
+        rotateBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          const ids = selectedIds.has(entry.id) ? deck.filter(d => selectedIds.has(d.id)).map(d => d.id) : [entry.id];
+          ids.forEach(rotateDeckEntry);
+        });
         card.appendChild(rotateBtn);
 
         const cropBtn = document.createElement('button');
@@ -2054,9 +2077,25 @@ button:disabled{opacity:.45; cursor:not-allowed}
         del.addEventListener('click', e => { e.stopPropagation(); deleteDeckEntry(entry.id); });
         card.appendChild(del);
 
+        card.addEventListener('pointerdown', e => onCardPointerDown(e, entry.id));
+        card.addEventListener('click', e => onCardClick(e, entry.id));
         card.addEventListener('dragstart', e => {
-          e.dataTransfer.setData('text/x-deck-id', entry.id);
+          // 選択中のページをつかんだときは選択中のページすべてを、そうでなければそのページだけを移動する
+          const ids = selectedIds.has(entry.id) ? deck.filter(d => selectedIds.has(d.id)).map(d => d.id) : [entry.id];
+          e.dataTransfer.setData('text/x-deck-id', ids.join(','));
           e.dataTransfer.effectAllowed = 'move';
+          for (const id of ids) deckGrid.querySelector(`.page-card[data-deck-id="${CSS.escape(id)}"]`)?.classList.add('dragging');
+          if (ids.length > 1){
+            const tag = document.createElement('div');
+            tag.className = 'drag-count';
+            tag.textContent = `${ids.length}ページを移動`;
+            document.body.appendChild(tag);
+            e.dataTransfer.setDragImage(tag, -8, -8);
+            setTimeout(() => tag.remove(), 0);
+          }
+        });
+        card.addEventListener('dragend', () => {
+          deckGrid.querySelectorAll('.page-card.dragging').forEach(c => c.classList.remove('dragging'));
         });
 
         deckGrid.appendChild(card);
@@ -2078,12 +2117,15 @@ button:disabled{opacity:.45; cursor:not-allowed}
     deck.splice(atIndex, 0, ...newEntries);
     renderDeck();
   }
-  function moveDeckEntry(deckId, atIndex){
-    const fromIndex = deck.findIndex(d => d.id === deckId);
-    if (fromIndex === -1) return;
-    const [item] = deck.splice(fromIndex, 1);
-    const insertAt = fromIndex < atIndex ? atIndex - 1 : atIndex;
-    deck.splice(insertAt, 0, item);
+  // 複数ページを、編集領域での並び順を保ったまま atIndex(移動前の配列での挿入位置)へまとめて移動する
+  function moveDeckEntries(deckIds, atIndex){
+    const idSet = new Set(deckIds);
+    const moving = deck.filter(d => idSet.has(d.id));
+    if (!moving.length) return;
+    const before = deck.slice(0, atIndex).filter(d => idSet.has(d.id)).length;
+    const rest = deck.filter(d => !idSet.has(d.id));
+    rest.splice(atIndex - before, 0, ...moving);
+    deck.splice(0, deck.length, ...rest);
     renderDeck();
   }
   function deleteDeckEntry(deckId){
@@ -2108,6 +2150,123 @@ button:disabled{opacity:.45; cursor:not-allowed}
     const img = card && card.querySelector('.page-thumb-wrap img');
     if (img) refreshCardThumb(entry, img);
   }
+
+  // ---------- 編集領域: 複数選択(Windowsのエクスプローラーと同じ操作) ----------
+  // クリック: そのページだけ選択 / Ctrl(Mac は ⌘)+クリック: 選択に追加・解除 /
+  // Shift+クリック: 起点から範囲選択(Ctrl+Shift で既存の選択に追加) / 余白からドラッグ: 矩形で範囲選択 /
+  // 余白をクリック・Esc: 選択解除 / Ctrl+A: すべて選択 / Delete・BackSpace: 選択したページを削除
+  function applySelectionClasses(){
+    deckGrid.querySelectorAll('.page-card').forEach(c => c.classList.toggle('selected', selectedIds.has(c.dataset.deckId)));
+  }
+  function selectRange(fromId, toId, additive){
+    const a = deck.findIndex(d => d.id === fromId), b = deck.findIndex(d => d.id === toId);
+    if (!additive) selectedIds.clear();
+    if (a === -1 || b === -1){ if (b !== -1) selectedIds.add(toId); return; }
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) selectedIds.add(deck[i].id);
+  }
+  function onCardPointerDown(e, id){
+    if (e.button !== 0 || e.target.closest('button')) return;
+    // 未選択のページを修飾キーなしで押したら、その場で単独選択にする(そのままドラッグすればそのページだけを移動)。
+    // 選択中のページはここでは変えない(まとめてドラッグできるように)。ドラッグせずに離したら click で単独選択にする。
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !selectedIds.has(id)){
+      selectedIds.clear(); selectedIds.add(id); anchorId = id;
+      applySelectionClasses();
+    }
+  }
+  function onCardClick(e, id){
+    if (e.target.closest('button')) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.shiftKey){
+      selectRange(anchorId || id, id, ctrl);
+      if (!anchorId) anchorId = id;
+    } else if (ctrl){
+      if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+      anchorId = id;
+    } else {
+      selectedIds.clear(); selectedIds.add(id); anchorId = id;
+    }
+    applySelectionClasses();
+  }
+
+  // 余白からのドラッグで矩形選択。座標は編集パネルのスクロールを含めた内容座標で持ち、スクロールしてもずれないようにする。
+  {
+    const panel = deckGrid.closest('.editor');
+    let band = null, start = null, base = null, lastPointer = null;
+    const toContent = (x, y) => {
+      const r = panel.getBoundingClientRect();
+      return { x: x - r.left + panel.scrollLeft, y: y - r.top + panel.scrollTop };
+    };
+    const updateBand = () => {
+      if (!band || !lastPointer) return;
+      const cur = toContent(lastPointer.x, lastPointer.y);
+      const left = Math.min(start.x, cur.x), top = Math.min(start.y, cur.y);
+      const right = Math.max(start.x, cur.x), bottom = Math.max(start.y, cur.y);
+      Object.assign(band.style, { left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px' });
+      const next = new Set(base.additive ? base.ids : []);
+      deckGrid.querySelectorAll('.page-card').forEach(c => {
+        const r = c.getBoundingClientRect();
+        const p1 = toContent(r.left, r.top), p2 = toContent(r.right, r.bottom);
+        const hit = p1.x < right && p2.x > left && p1.y < bottom && p2.y > top;
+        if (!hit) return;
+        const id = c.dataset.deckId;
+        // Ctrl を押しながらの範囲選択は、範囲内の選択状態を反転する(エクスプローラーと同じ)
+        if (base.additive && base.toggle && base.ids.has(id)) next.delete(id); else next.add(id);
+      });
+      selectedIds.clear();
+      next.forEach(id => selectedIds.add(id));
+      applySelectionClasses();
+    };
+    panel.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !deck.length) return;
+      if (e.target !== deckGrid && e.target !== panel) return; // カード・ボタン・見出しの上からは始めない
+      e.preventDefault();
+      const ctrl = e.ctrlKey || e.metaKey;
+      base = { ids: new Set(selectedIds), additive: ctrl || e.shiftKey, toggle: ctrl };
+      start = toContent(e.clientX, e.clientY);
+      lastPointer = { x: e.clientX, y: e.clientY };
+      band = document.createElement('div');
+      band.className = 'select-band';
+      panel.appendChild(band);
+      panel.setPointerCapture(e.pointerId);
+      updateBand(); // 余白をクリックしただけなら(修飾キーなしで)選択解除になる
+    });
+    panel.addEventListener('pointermove', e => {
+      if (!band) return;
+      lastPointer = { x: e.clientX, y: e.clientY };
+      // パネルの上下端に近づいたら自動でスクロールする
+      const r = panel.getBoundingClientRect();
+      if (e.clientY > r.bottom - 24) panel.scrollTop += 16;
+      else if (e.clientY < r.top + 24) panel.scrollTop -= 16;
+      updateBand();
+    });
+    panel.addEventListener('scroll', updateBand);
+    const end = () => { if (band){ band.remove(); band = null; base = null; } };
+    panel.addEventListener('pointerup', end);
+    panel.addEventListener('pointercancel', end);
+  }
+
+  // キーボード操作は、最後に編集領域を触っていたとき(ほかの欄やモーダルを操作していないとき)だけ受け付ける
+  let editorFocused = false;
+  document.addEventListener('pointerdown', e => { editorFocused = !!e.target.closest('.editor'); }, true);
+  document.addEventListener('keydown', e => {
+    if (!editorFocused || !deck.length) return;
+    if (e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+    if ([...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display !== 'none')) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && (e.key === 'a' || e.key === 'A')){
+      e.preventDefault();
+      deck.forEach(d => selectedIds.add(d.id));
+      applySelectionClasses();
+    } else if (e.key === 'Escape' && selectedIds.size){
+      selectedIds.clear(); applySelectionClasses();
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.size){
+      e.preventDefault();
+      const n = selectedIds.size;
+      if (n > 1 && !confirm(`選択中の${n}ページを編集領域から削除しますか?(メディアプールのファイルは残ります)`)) return;
+      for (let i = deck.length - 1; i >= 0; i--) if (selectedIds.has(deck[i].id)) deck.splice(i, 1);
+      renderDeck();
+    }
+  });
 
   clearDeckBtn.addEventListener('click', () => {
     if (!deck.length) return;
@@ -2617,7 +2776,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
     clearInsertHighlights();
     const idx = deck.length ? computeInsertIndex(deckGrid, e.clientX, e.clientY) : 0;
     if (isMedia) insertMediaAsPages(e.dataTransfer.getData('text/x-media-id'), idx);
-    else moveDeckEntry(e.dataTransfer.getData('text/x-deck-id'), idx);
+    else moveDeckEntries(e.dataTransfer.getData('text/x-deck-id').split(','), idx);
   });
 
   // ---------- 書き出し形式の切り替え ----------
