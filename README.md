@@ -41,6 +41,9 @@ tools/
 ├─ mlcc-size-cap/     ← MLCC のサイズと容量の傾向
 │   ├─ index.html
 │   └─ README.md
+├─ i2c-rc/            ← I2C ラインの RC 時定数
+│   ├─ index.html
+│   └─ README.md
 └─ <次のツール>/
     ├─ index.html
     └─ README.md
@@ -93,3 +96,4 @@ git push origin v2026.11.27.1
 | [gerber-panelize](gerber-panelize/) | KiCad の基板単品のガーバーから、JLCPCB に出す面付けパネルのガーバー zip とずらした CPL を作るツール(レールの向き・回転・行×列の案の一覧、全レイヤーのプレビュー、切り離しチェック付き) |
 | [mlcc-dcbias](mlcc-dcbias/) | MLCC の DC バイアスによる容量低下を、電界で正規化した共通曲線とサイズ・容量からの層厚推定で見積もるツール(データシートの1点で補正可) |
 | [mlcc-size-cap](mlcc-size-cap/) | MLCC のサイズ × 定格電圧ごとの最大容量 (村田 GRM の量産品) をグラフと表で比較し、DC バイアス後の実効容量も重ねて見るツール |
+| [i2c-rc](i2c-rc/) | I2C ラインのプルアップ抵抗・ダンピング抵抗・GND 間コンデンサから時定数と tr/tf を計算し、定常状態の波形と Rp−tr のグラフを描いて I2C 規格 (Standard / Fast / Fast-mode Plus) と比べるツール |

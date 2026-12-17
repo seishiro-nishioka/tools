@@ -8,7 +8,7 @@
 - リリース: `v<日付>.<その日の何回目>` のタグを push → `.github/workflows/release.yml` が zip を GitHub Releases に出す
 
 ## ディレクトリ構成
-- `<tool>/` — 1ツール1フォルダ (`index.html` + `README.md`)。現在: zoom-pip, pdf-split-merge, pdf-text-extract, pdf-unlock, pdf-stamp, et-xlsx, serial-monitor, overlay-camera, cad2d, odb2kicad, panel-yield, gerber-panelize, mlcc-dcbias, mlcc-size-cap
+- `<tool>/` — 1ツール1フォルダ (`index.html` + `README.md`)。現在: zoom-pip, pdf-split-merge, pdf-text-extract, pdf-unlock, pdf-stamp, et-xlsx, serial-monitor, overlay-camera, cad2d, odb2kicad, panel-yield, gerber-panelize, mlcc-dcbias, mlcc-size-cap, i2c-rc
 - `scripts/` — `package.sh`
 - `.github/workflows/` — `release.yml`
 - ルート直下 — `index.html` (一覧)、`manifest.webmanifest`、`icon*` (PWA 用)

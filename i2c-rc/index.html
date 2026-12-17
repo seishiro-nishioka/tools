@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I2C ラインの RC 時定数</title>
+<style>
+  :root {
+    --fg: #1f2328; --muted: #59636e; --line: #d0d7de; --grid: #eaeef2; --bg: #f6f8fa; --panel: #fff;
+    --accent: #0969da; --ok: #1a7f37; --okbg: #dafbe1; --ng: #cf222e; --ngbg: #ffebe9; --warn: #9a6700; --warnbg: #fff8c5;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--fg); background: var(--bg); font-size: 14px; display: flex; flex-direction: column; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; }
+  header .ver { color: var(--muted); font-size: 12px; }
+  header a { margin-left: auto; color: var(--accent); text-decoration: none; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr) clamp(340px, 30vw, 480px); gap: 12px; padding: 12px; }
+  main > * { min-height: 0; overflow: auto; }
+  aside, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #center { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  #center .card { flex: 1 1 0; min-height: 240px; display: flex; flex-direction: column; }
+  #center .card.big { flex-grow: 1.4; }
+  #center svg { flex: 1; min-height: 0; width: 100%; display: block; }
+  #right { display: flex; flex-direction: column; gap: 12px; }
+  @media (max-width: 1100px) {
+    html, body { height: auto; } body { display: block; }
+    main { display: flex; flex-direction: column; }
+    main > * { overflow: visible; }
+    #center { overflow: visible; }
+    #center .card, #center .card.big { min-height: 0; flex: none; } #center svg { height: 320px; flex: none; }
+  }
+  h2 { font-size: 13px; margin: 12px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  h2:first-child, .card h2 { margin-top: 0; }
+  .row { display: flex; align-items: center; gap: 5px; margin: 5px 0; flex-wrap: wrap; }
+  .row > span.lbl { width: 92px; flex: none; color: var(--muted); font-size: 12px; }
+  input, select { padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+  input[type=text], input[type=number] { width: 80px; }
+  input.bad { border-color: var(--ng); background: var(--ngbg); }
+  .unit { color: var(--muted); font-size: 12px; }
+  .note { color: var(--muted); font-size: 12px; margin: 4px 0; line-height: 1.5; }
+  .warn { color: var(--warn); background: var(--warnbg); font-size: 12px; padding: 4px 6px; border-radius: 4px; margin: 6px 0; }
+  button.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  button.btn:hover { background: var(--bg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+  .legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+  .legend i.band { height: 10px; opacity: .25; }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .head h2 { flex: 1; border: 0; margin: 0; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { padding: 4px 4px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; text-align: left; }
+  td:first-child { text-align: left; color: var(--muted); white-space: normal; }
+  td.j { text-align: center; }
+  .ok { color: var(--ok); background: var(--okbg); border-radius: 4px; padding: 0 5px; font-weight: 600; }
+  .ng { color: var(--ng); background: var(--ngbg); border-radius: 4px; padding: 0 5px; font-weight: 600; }
+  .na { color: var(--muted); }
+  #tip { position: fixed; pointer-events: none; background: rgba(255,255,255,.97); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; z-index: 10; }
+  #tip div { white-space: nowrap; }
+  details summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+  details p, details li { font-size: 12px; line-height: 1.6; color: var(--fg); }
+  details ul { padding-left: 18px; margin: 4px 0; }
+  code { font-size: 12px; background: var(--bg); padding: 0 3px; border-radius: 3px; }
+  svg text { font-family: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>I2C ラインの RC 時定数</h1><span class="ver">v2026.12.17.1</span>
+  <a href="../">ツール一覧</a>
+</header>
+<main>
+  <aside>
+    <h2>回路</h2>
+    <div class="row"><span class="lbl">プルアップ電源</span><input id="vdd" type="number" step="any" min="0.5" value="5"><span class="unit">V</span></div>
+    <div class="row"><span class="lbl">プルアップ Rp</span><input id="rp" type="text" value="4.7k"><span class="unit">Ω</span></div>
+    <div class="row"><span class="lbl">ダンピング Rs</span><input id="rs" type="text" value="100"><span class="unit">Ω</span></div>
+    <div class="row"><span class="lbl">コンデンサ C</span><input id="c" type="text" value="100p"><span class="unit">F</span></div>
+    <div class="row"><span class="lbl">浮遊容量 Cbus</span><input id="cbus" type="text" value="50p"><span class="unit">F</span></div>
+    <div class="row"><span class="lbl">出力 ON 抵抗</span><input id="ron" type="text" value="30"><span class="unit">Ω</span></div>
+    <p class="note">Cbus は配線・ピンの浮遊容量。値は <code>4.7k</code>、<code>4k7</code>、<code>100p</code>、<code>1n</code> のように書ける。出力 ON 抵抗はマスタのオープンドレイン出力の抵抗 (VOL 0.4 V @ 3 mA なら 133 Ω 以下)。</p>
+
+    <h2>信号</h2>
+    <div class="row"><span class="lbl">モード</span>
+      <select id="mode"><option value="sm">Standard (100 kHz)</option><option value="fm" selected>Fast (400 kHz)</option><option value="fmp">Fast-mode Plus (1 MHz)</option></select></div>
+    <div class="row"><span class="lbl">周波数</span><input id="freq" type="text" value="400k"><span class="unit">Hz</span></div>
+    <div class="row"><span class="lbl">Low の割合</span><input id="duty" type="number" step="1" min="5" max="95" value="50"><span class="unit">%</span></div>
+    <p class="note">モードを変えると周波数もそのモードの上限に合わせる。周波数は後から自由に変えてよい。</p>
+
+    <h2>受信側のしきい値</h2>
+    <div class="row"><span class="lbl">受信側 VDD</span><input id="vrx" type="number" step="any" min="0.5" value="5"><span class="unit">V</span></div>
+    <div class="row"><span class="lbl">VIL</span><input id="kil" type="number" step="0.01" min="0" max="1" value="0.3"><span class="unit">× 受信側 VDD</span></div>
+    <div class="row"><span class="lbl">VIH</span><input id="kih" type="number" step="0.01" min="0" max="1" value="0.7"><span class="unit">× 受信側 VDD</span></div>
+    <p class="note">I2C 規格は VIL = 0.3 VDD、VIH = 0.7 VDD。5 V プルアップのバスに 3.3 V のスレーブをつなぐときは、受信側 VDD を 3.3 にする (そのスレーブが 5 V 耐圧であること)。</p>
+
+    <div id="warns"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="resetBtn">初期状態に戻す</button></div>
+    <p class="note">入力値は URL に入るので、URL を共有すれば同じ条件で開ける。</p>
+  </aside>
+
+  <section id="center">
+    <div class="card big">
+      <div class="head"><h2>波形 (定常状態の2周期)</h2></div>
+      <div class="legend" id="lg1"></div>
+      <svg id="ch1"></svg>
+    </div>
+    <div class="card">
+      <div class="head"><h2>プルアップ抵抗 Rp と立ち上がり時間 tr</h2></div>
+      <div class="legend" id="lg2"></div>
+      <svg id="ch2"></svg>
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="card">
+      <h2>回路図</h2>
+      <div id="sch"></div>
+    </div>
+    <div class="card">
+      <h2>計算結果</h2>
+      <table><tbody id="res"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>規格との比較 <span class="unit" id="specName"></span></h2>
+      <table>
+        <thead><tr><th>項目</th><th>計算値</th><th>規格</th><th style="text-align:center">判定</th></tr></thead>
+        <tbody id="spec"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <details>
+        <summary>計算のしかた</summary>
+        <ul>
+          <li>バスのノード B (Rp・C がつながる点) の電圧を、区間ごとの指数関数で厳密に計算する。C の合計は C + Cbus。</li>
+          <li><b>立ち上がり</b> (ドライバ OFF): Rp だけで C を充電する。<code>τr = Rp·C</code>、<code>V(t) = VDD − (VDD − V0)·e^(−t/τr)</code>。Rs は電流が流れないので効かない。</li>
+          <li><b>立ち下がり</b> (ドライバ ON): Rs + Ron を通して放電し、Rp からも電流が入る。テブナン等価で <code>τf = (Rp ∥ (Rs+Ron))·C</code>、到達電圧 <code>VOL = VDD·(Rs+Ron)/(Rp+Rs+Ron)</code>。</li>
+          <li>tr・tf は I2C 規格の定義どおり 0.3 VDD ↔ 0.7 VDD (プルアップ電源基準) の時間。0.3 VDD から上がり切る場合は <code>tr = ln(7/3)·τr ≈ 0.847·τr</code>。</li>
+          <li>波形は Low → High の繰り返しを何周期も回して落ち着いた (定常状態の) ものを表示する。High の時間が足りないと Low から始まる電圧が上がり切らないまま次の周期に入る。</li>
+          <li>シンク電流は Low のとき Rp に流れる電流 <code>(VDD − VOL)/Rp</code>。規格は Standard / Fast で 3 mA、Fast-mode Plus で 20 mA (VOL 0.4 V のとき)。</li>
+          <li>Rp の範囲: 下限 <code>(VDD − 0.4 V)/IOL</code>、上限 <code>tr(max)/(0.8473·C)</code> (NXP UM10204 の式)。</li>
+          <li>ドライバ側ピン A の電圧は Low のとき <code>VB·Ron/(Rs+Ron)</code>。Rs はピン A とバスを分け、リンギングや他の出力との衝突電流を抑える役割。</li>
+          <li>含まないもの: 配線のインダクタンス (リンギング)、ドライバの立ち下がり速度の制限、入力のヒステリシス、電流源プルアップ。</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+// I2C spec (NXP UM10204)
+const SPEC = {
+  sm:  { name: 'Standard-mode',   f: 100e3, tr: 1000e-9, tf: 300e-9, cb: 400e-12, iol: 3e-3,  tlow: 4.7e-6, thigh: 4.0e-6 },
+  fm:  { name: 'Fast-mode',       f: 400e3, tr: 300e-9,  tf: 300e-9, cb: 400e-12, iol: 3e-3,  tlow: 1.3e-6, thigh: 0.6e-6 },
+  fmp: { name: 'Fast-mode Plus',  f: 1e6,   tr: 120e-9,  tf: 120e-9, cb: 550e-12, iol: 20e-3, tlow: 0.5e-6, thigh: 0.26e-6 },
+};
+const DEF = { vdd: '5', rp: '4.7k', rs: '100', c: '100p', cbus: '50p', ron: '30', mode: 'fm', freq: '400k', duty: '50', vrx: '5', kil: '0.3', kih: '0.7' };
+const KEYS = Object.keys(DEF);
+const COL = { bus: '#0969da', pin: '#bf3989', drv: '#8c959f', th: '#9a6700', spec: '#cf222e', ok: '#1a7f37' };
+
+// ---------- number parsing / formatting ----------
+const MUL = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, m: 1e-3, '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
+function parseSI(s) {
+  s = String(s).trim().replace(/\s+/g, '').replace(/(Ω|ohm|F|Hz)$/i, '');
+  let m = s.match(/^(\d+)([pnuµmkKMG])(\d+)$/);            // 4k7 style
+  if (m) return parseFloat(m[1] + '.' + m[3]) * MUL[m[2]];
+  m = s.match(/^([0-9]*\.?[0-9]+(?:e[-+]?\d+)?)([pnuµmkKMG]?)$/);
+  if (!m) return NaN;
+  return parseFloat(m[1]) * MUL[m[2]];
+}
+function fmtSI(v, unit, digits = 3) {
+  if (!isFinite(v)) return '—';
+  if (v === 0) return '0 ' + unit;
+  const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+  const a = Math.abs(v);
+  const p = P.find(([k]) => a >= k * 0.9995) || P[P.length - 1];
+  return String(+(v / p[0]).toPrecision(digits)) + ' ' + p[1] + unit;
+}
+const fmtV = v => isFinite(v) ? v.toFixed(v < 1 ? 3 : 2) + ' V' : '—';
+
+// ---------- state ----------
+function readURL() {
+  const q = new URLSearchParams(location.search);
+  for (const k of KEYS) $(k).value = q.has(k) ? q.get(k) : DEF[k];
+}
+function writeURL() {
+  const q = new URLSearchParams();
+  for (const k of KEYS) if ($(k).value !== DEF[k]) q.set(k, $(k).value);
+  const s = q.toString();
+  history.replaceState(null, '', s ? '?' + s : location.pathname);
+}
+function getParams() {
+  const p = {}, bad = [];
+  const pos = (k, v, allowZero) => { if (!(allowZero ? v >= 0 : v > 0) || !isFinite(v)) bad.push(k); return v; };
+  p.vdd = pos('vdd', parseFloat($('vdd').value));
+  p.rp = pos('rp', parseSI($('rp').value));
+  p.rs = pos('rs', parseSI($('rs').value), true);
+  p.c = pos('c', parseSI($('c').value), true);
+  p.cbus = pos('cbus', parseSI($('cbus').value), true);
+  p.ron = pos('ron', parseSI($('ron').value), true);
+  p.freq = pos('freq', parseSI($('freq').value));
+  p.duty = parseFloat($('duty').value);
+  if (!(p.duty >= 5 && p.duty <= 95)) bad.push('duty');
+  p.vrx = pos('vrx', parseFloat($('vrx').value));
+  p.kil = parseFloat($('kil').value); p.kih = parseFloat($('kih').value);
+  if (!(p.kil >= 0 && p.kil < 1)) bad.push('kil');
+  if (!(p.kih > 0 && p.kih <= 1 && p.kih > p.kil)) bad.push('kih');
+  p.mode = $('mode').value;
+  for (const k of KEYS) $(k).classList.toggle('bad', bad.includes(k));
+  p.ctot = p.c + p.cbus;
+  if (!(p.ctot > 0)) bad.push('c');
+  return { p, bad };
+}
+
+// ---------- model ----------
+// Node B: Rp to VDD, Ctot to GND, (Rs + Ron) to GND while the driver is ON.
+function model(p) {
+  const r = {};
+  const Rd = p.rs + p.ron;
+  r.T = 1 / p.freq; r.tLow = r.T * p.duty / 100; r.tHigh = r.T - r.tLow;
+  r.tauR = p.rp * p.ctot;
+  r.Rth = p.rp * Rd / (p.rp + Rd);
+  r.tauF = r.Rth * p.ctot;
+  r.vLowFinal = p.vdd * Rd / (p.rp + Rd);              // VOL at bus node B
+  r.vPinLowFinal = p.vdd * p.ron / (p.rp + Rd);        // VOL at driver pin A
+  r.iSink = (p.vdd - r.vLowFinal) / p.rp;
+  // phase solutions
+  r.rise = (v0, t) => p.vdd - (p.vdd - v0) * Math.exp(-t / r.tauR);
+  r.fall = (v0, t) => r.vLowFinal + (v0 - r.vLowFinal) * Math.exp(-t / r.tauF);
+  // periodic steady state: start of high phase voltage
+  let vStartHigh = r.vLowFinal;
+  for (let i = 0; i < 2000; i++) {
+    const vEndHigh = r.rise(vStartHigh, r.tHigh);
+    const next = r.fall(vEndHigh, r.tLow);
+    if (Math.abs(next - vStartHigh) < 1e-12) { vStartHigh = next; break; }
+    vStartHigh = next;
+  }
+  r.vMin = vStartHigh;                     // lowest voltage reached (end of low phase)
+  r.vMax = r.rise(vStartHigh, r.tHigh);    // highest voltage reached (end of high phase)
+  // time for rise from v0 to v (Infinity if not reachable)
+  const tRiseTo = (v0, v) => v <= v0 ? 0 : v >= p.vdd ? Infinity : r.tauR * Math.log((p.vdd - v0) / (p.vdd - v));
+  const tFallTo = (v0, v) => v >= v0 ? 0 : v <= r.vLowFinal ? Infinity : r.tauF * Math.log((v0 - r.vLowFinal) / (v - r.vLowFinal));
+  // spec rise/fall times (0.3 <-> 0.7 VDD), ideal: starting from full levels
+  const v30 = 0.3 * p.vdd, v70 = 0.7 * p.vdd;
+  r.trIdeal = r.tauR * Math.log(7 / 3);
+  r.tfIdeal = (r.vLowFinal < v30) ? r.tauF * Math.log((v70 - r.vLowFinal) / (v30 - r.vLowFinal)) : Infinity;
+  // in steady state with actual timing
+  const tr0 = tRiseTo(r.vMin, v30), tr1 = tRiseTo(r.vMin, v70);
+  r.tr = (r.vMin <= v30) ? tr1 - tr0 : NaN;          // NaN: did not start below 30%
+  r.trReach = tr1 <= r.tHigh;
+  const tf0 = tFallTo(r.vMax, v70), tf1 = tFallTo(r.vMax, v30);
+  r.tf = (r.vMax >= v70) ? tf1 - tf0 : NaN;
+  r.tfReach = tf1 <= r.tLow;
+  // receiver thresholds
+  r.vil = p.kil * p.vrx; r.vih = p.kih * p.vrx;
+  r.tToVih = tRiseTo(r.vMin, r.vih);                 // delay from release to VIH
+  r.tToVil = tFallTo(r.vMax, r.vil);                 // delay from pull-down to VIL
+  r.highOk = r.vMax >= r.vih && r.tToVih <= r.tHigh;
+  r.lowOk = r.vMin <= r.vil && r.tToVil <= r.tLow;
+  // effective High / Low time seen by the receiver
+  // (above VIH: from crossing VIH while rising until crossing VIH while falling; Low likewise)
+  r.tHighEff = r.highOk ? r.tHigh - r.tToVih + Math.min(tFallTo(r.vMax, r.vih), r.tLow) : 0;
+  r.tLowEff = r.lowOk ? r.tLow - r.tToVil + Math.min(tRiseTo(r.vMin, r.vil), r.tHigh) : 0;
+  // Rp limits
+  const s = SPEC[p.mode];
+  r.rpMin = (p.vdd - 0.4) / s.iol;
+  r.rpMax = s.tr / (Math.log(7 / 3) * p.ctot);
+  return r;
+}
+
+// waveform samples over 2 periods: high, low, high, low (t=0 is the release edge)
+function waveform(p, r, N = 1200) {
+  const T2 = 2 * r.T, bus = [], pin = [], drv = [];
+  const Rd = p.rs + p.ron;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N * T2;
+    const tp = t % r.T || (i ? r.T : 0);
+    let vb, vp, on;
+    if (tp <= r.tHigh) { vb = r.rise(r.vMin, tp); vp = vb; on = false; }
+    else { vb = r.fall(r.vMax, tp - r.tHigh); vp = Rd > 0 ? vb * p.ron / Rd : 0; on = true; }
+    bus.push([t, vb]); pin.push([t, vp]); drv.push([t, on ? 0 : p.vdd]);
+  }
+  // make driver edges vertical
+  const d2 = [];
+  for (let k = 0; k < 2; k++) {
+    const o = k * r.T;
+    d2.push([o, 0], [o, p.vdd], [o + r.tHigh, p.vdd], [o + r.tHigh, 0]);
+  }
+  d2.push([T2, 0]);
+  return { bus, pin, drv: d2 };
+}
+
+// ---------- chart ----------
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e); return e;
+}
+function niceStep(range, n) {
+  const raw = range / n, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw * 0.999);
+}
+function linTicks(lo, hi, n) {
+  const st = niceStep(hi - lo, n), t = [];
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + st * 1e-6; v += st) t.push(+v.toPrecision(12));
+  return t;
+}
+function logTicks(lo, hi) {
+  const t = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) t.push(v); }
+  return t;
+}
+const tip = $('tip');
+/* cfg: {x:[lo,hi], y:[lo,hi], xlog, ylog, xlabel, ylabel, xfmt, yfmt, xticks?, yticks?, rects:[{x0,x1,y0,y1,color,op}], hlines:[{y,color,dash,label}], vlines:[{x,color,dash,label}], lines:[{pts,color,width,dash}], dots, hover(x)->html} */
+function drawChart(svg, cfg) {
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 300;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  const m = { l: 56, r: 16, t: 10, b: 38 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const tx = (v, [a, b], log) => log ? (Math.log10(v) - Math.log10(a)) / (Math.log10(b) - Math.log10(a)) : (v - a) / (b - a);
+  const X = v => m.l + tx(v, cfg.x, cfg.xlog) * pw;
+  const Y = v => m.t + ph - tx(v, cfg.y, cfg.ylog) * ph;
+  const IX = px => { const f = (px - m.l) / pw; const [a, b] = cfg.x; return cfg.xlog ? 10 ** (Math.log10(a) + f * (Math.log10(b) - Math.log10(a))) : a + f * (b - a); };
+  const g = svgEl('g', {}, svg);
+  const yt = cfg.yticks || (cfg.ylog ? logTicks(...cfg.y) : linTicks(...cfg.y, 5));
+  const xt = cfg.xticks || (cfg.xlog ? logTicks(...cfg.x) : linTicks(...cfg.x, Math.max(4, Math.floor(pw / 70))));
+  for (const t of yt) {
+    svgEl('line', { x1: m.l, x2: m.l + pw, y1: Y(t), y2: Y(t), stroke: '#eaeef2' }, g);
+    svgEl('text', { x: m.l - 6, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#59636e' }, g).textContent = cfg.yfmt(t);
+  }
+  for (const t of xt) {
+    svgEl('line', { x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph, stroke: '#eaeef2' }, g);
+    svgEl('text', { x: X(t), y: m.t + ph + 15, 'text-anchor': 'middle', 'font-size': 11, fill: '#59636e' }, g).textContent = cfg.xfmt(t);
+  }
+  svgEl('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'none', stroke: '#8c959f' }, g);
+  svgEl('text', { x: m.l + pw / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 12, fill: '#59636e' }, g).textContent = cfg.xlabel;
+  svgEl('text', { x: 12, y: m.t + ph / 2, 'text-anchor': 'middle', 'font-size': 12, fill: '#59636e', transform: `rotate(-90 12 ${m.t + ph / 2})` }, g).textContent = cfg.ylabel;
+  const clip = 'c' + Math.random().toString(36).slice(2);
+  const cp = svgEl('clipPath', { id: clip }, svgEl('defs', {}, svg));
+  svgEl('rect', { x: m.l, y: m.t, width: pw, height: ph }, cp);
+  const pg = svgEl('g', { 'clip-path': `url(#${clip})` }, svg);
+  const cx = v => Math.max(-1e5, Math.min(1e5, v));
+  for (const rc of cfg.rects || []) {
+    const x0 = cx(X(rc.x0)), x1 = cx(X(rc.x1)), y0 = cx(Y(rc.y1)), y1 = cx(Y(rc.y0));
+    svgEl('rect', { x: Math.min(x0, x1), y: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0), fill: rc.color, opacity: rc.op ?? 0.1 }, pg);
+  }
+  for (const h of cfg.hlines || []) {
+    svgEl('line', { x1: m.l, x2: m.l + pw, y1: Y(h.y), y2: Y(h.y), stroke: h.color, 'stroke-dasharray': h.dash || '5 4', 'stroke-width': 1.2 }, pg);
+    if (h.label) svgEl('text', { x: m.l + pw - 4, y: Y(h.y) - 4, 'text-anchor': 'end', 'font-size': 11, fill: h.color }, pg).textContent = h.label;
+  }
+  for (const v of cfg.vlines || []) {
+    svgEl('line', { x1: X(v.x), x2: X(v.x), y1: m.t, y2: m.t + ph, stroke: v.color, 'stroke-dasharray': v.dash || '5 4', 'stroke-width': 1.2 }, pg);
+    if (v.label) svgEl('text', { x: X(v.x) + 4, y: m.t + 13, 'font-size': 11, fill: v.color }, pg).textContent = v.label;
+  }
+  const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + cx(X(p[0])).toFixed(1) + ' ' + cx(Y(p[1])).toFixed(1)).join('');
+  for (const l of cfg.lines) {
+    svgEl('path', { d: path(l.pts), fill: 'none', stroke: l.color, 'stroke-width': l.width || 2, 'stroke-dasharray': l.dash || '', 'stroke-linejoin': 'round' }, pg);
+  }
+  for (const d of cfg.dots || []) svgEl('circle', { cx: X(d.x), cy: Y(d.y), r: 5, fill: d.color, stroke: '#fff', 'stroke-width': 2 }, pg);
+  const cross = svgEl('line', { y1: m.t, y2: m.t + ph, stroke: '#59636e', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' }, svg);
+  const hit = svgEl('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', ev => {
+    const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) * W / b.width;
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    tip.innerHTML = cfg.hover(IX(px)); tip.style.display = 'block';
+    const tw = tip.offsetWidth;
+    tip.style.left = (ev.clientX + 14 + tw > innerWidth ? ev.clientX - tw - 14 : ev.clientX + 14) + 'px';
+    tip.style.top = (ev.clientY + 14) + 'px';
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); tip.style.display = 'none'; });
+}
+
+// time axis unit
+function timeUnit(T) {
+  if (T >= 2e-3) return [1e-3, 'ms'];
+  if (T >= 2e-6) return [1e-6, 'µs'];
+  return [1e-9, 'ns'];
+}
+
+// ---------- render ----------
+let P, R;
+function renderWave() {
+  const p = P, r = R, w = waveform(p, r);
+  const [tu, tn] = timeUnit(2 * r.T);
+  const sc = pts => pts.map(([t, v]) => [t / tu, v]);
+  const vtop = Math.max(p.vdd, p.vrx) * 1.08;
+  const hl = [
+    { y: r.vih, color: COL.th, label: `VIH ${r.vih.toFixed(2)} V` },
+    { y: r.vil, color: COL.th, label: `VIL ${r.vil.toFixed(2)} V` },
+  ];
+  // spec measurement levels when they differ from receiver thresholds
+  if (Math.abs(r.vih - 0.7 * p.vdd) > 1e-6) hl.push({ y: 0.7 * p.vdd, color: '#8c959f', dash: '2 3', label: '0.7 VDD' });
+  if (Math.abs(r.vil - 0.3 * p.vdd) > 1e-6) hl.push({ y: 0.3 * p.vdd, color: '#8c959f', dash: '2 3', label: '0.3 VDD' });
+  $('lg1').innerHTML = [
+    `<span><i style="background:${COL.bus}"></i>バス (ノード B: Rp・C の点 = 受信側が見る電圧)</span>`,
+    `<span><i style="background:${COL.pin}"></i>ドライバ側ピン A</span>`,
+    `<span><i style="background:repeating-linear-gradient(90deg,${COL.drv} 0 5px,transparent 5px 8px)"></i>ドライバの指令 (上 = OFF / 下 = ON)</span>`,
+    `<span><i style="background:${COL.th}"></i>受信側しきい値</span>`,
+  ].join('');
+  const fall = r.vLowFinal < r.vil;
+  drawChart($('ch1'), {
+    x: [0, 2 * r.T / tu], y: [-0.05 * vtop, vtop],
+    xlabel: `時間 (${tn})`, ylabel: '電圧 (V)',
+    xfmt: t => String(+t.toPrecision(4)), yfmt: v => String(+v.toPrecision(3)),
+    hlines: hl,
+    lines: [
+      { pts: sc(w.drv), color: COL.drv, width: 1.2, dash: '5 3' },
+      { pts: sc(w.pin), color: COL.pin, width: 1.5 },
+      { pts: sc(w.bus), color: COL.bus, width: 2.4 },
+    ],
+    hover: x => {
+      const t = x * tu, i = Math.max(0, Math.min(w.bus.length - 1, Math.round(t / (2 * r.T) * (w.bus.length - 1))));
+      const tp = t % r.T;
+      return `<div>t = <b>${(+x.toPrecision(4))} ${tn}</b> (${tp <= r.tHigh ? 'OFF: プルアップで上昇' : 'ON: Low に引き下げ'})</div>` +
+        `<div style="color:${COL.bus}">バス B: <b>${w.bus[i][1].toFixed(3)} V</b></div>` +
+        `<div style="color:${COL.pin}">ピン A: <b>${w.pin[i][1].toFixed(3)} V</b></div>`;
+    },
+  });
+}
+
+function renderRp() {
+  const p = P, r = R, s = SPEC[p.mode];
+  const lo = 100, hi = 100e3, N = 200;
+  const pts = [];
+  for (let i = 0; i <= N; i++) { const rp = lo * (hi / lo) ** (i / N); pts.push([rp, rp * p.ctot * Math.log(7 / 3) * 1e9]); }
+  const trNow = r.trIdeal * 1e9;
+  const ymax = Math.max(s.tr * 1e9 * 2, trNow * 1.2);
+  const ok = r.rpMin <= r.rpMax;
+  $('lg2').innerHTML = [
+    `<span><i style="background:${COL.bus}"></i>tr = 0.847·Rp·C (C = ${fmtSI(p.ctot, 'F')})</span>`,
+    `<span><i style="background:${COL.spec}"></i>規格 tr ≤ ${Math.round(s.tr * 1e9)} ns (${s.name})</span>`,
+    `<span><i class="band" style="background:${COL.ok};opacity:.35"></i>使える Rp: ${ok ? fmtSI(r.rpMin, 'Ω') + ' 〜 ' + fmtSI(r.rpMax, 'Ω') : 'なし (C が大きすぎる)'}</span>`,
+  ].join('');
+  drawChart($('ch2'), {
+    x: [lo, hi], xlog: true, y: [0, ymax],
+    xlabel: 'プルアップ抵抗 Rp (Ω)', ylabel: 'tr (ns)',
+    xfmt: v => fmtSI(v, '').replace(' ', ''), yfmt: v => String(+v.toPrecision(4)),
+    rects: ok ? [{ x0: r.rpMin, x1: r.rpMax, y0: 0, y1: ymax, color: COL.ok, op: 0.1 }] : [],
+    hlines: [{ y: s.tr * 1e9, color: COL.spec, label: `tr max ${Math.round(s.tr * 1e9)} ns` }],
+    vlines: [{ x: r.rpMin, color: COL.ok, dash: '2 3', label: `IOL ${Math.round(s.iol * 1e3)} mA` }, { x: p.rp, color: '#59636e', dash: '1 0', label: `Rp = ${fmtSI(p.rp, 'Ω')}` }],
+    lines: [{ pts, color: COL.bus }],
+    dots: [{ x: p.rp, y: trNow, color: COL.bus }],
+    hover: x => `<div>Rp = <b>${fmtSI(x, 'Ω')}</b></div><div>tr = <b>${fmtSI(x * p.ctot * Math.log(7 / 3), 's')}</b></div><div>シンク電流 = ${fmtSI((p.vdd - 0.4) / x, 'A')} (VOL 0.4 V)</div>`,
+  });
+}
+
+function renderSch() {
+  const p = P, A = '#0969da', K = '#1f2328', M = '#59636e';
+  const t = (x, y, str, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}" fill="${o.c || M}" text-anchor="${o.a || 'start'}"${o.b ? ' font-weight="600"' : ''}>${str}</text>`;
+  const gnd = (x, y) => `<path d="M${x} ${y}v8M${x - 10} ${y + 8}h20M${x - 6} ${y + 12}h12M${x - 2} ${y + 16}h4" stroke="${K}" fill="none"/>`;
+  const xb = 250, yb = 120;
+  $('sch').innerHTML = `<svg viewBox="0 0 420 215" width="100%" style="max-width:460px;display:block">
+  <g stroke="${K}" stroke-width="1.5" fill="none">
+    <path d="M${xb - 10} 22h20M${xb} 22v20"/>
+    <rect x="${xb - 8}" y="42" width="16" height="44" fill="#fff"/>
+    <path d="M${xb} 86v${yb - 86}"/>
+    <rect x="10" y="${yb - 26}" width="58" height="52" rx="4"/>
+    <path d="M68 ${yb}h52"/>
+    <rect x="120" y="${yb - 8}" width="48" height="16" fill="#fff"/>
+    <path d="M168 ${yb}h${352 - 168}"/>
+    <rect x="352" y="${yb - 26}" width="58" height="52" rx="4"/>
+    <path d="M${xb} ${yb}v32M${xb - 14} ${yb + 32}h28M${xb - 14} ${yb + 40}h28M${xb} ${yb + 40}v28"/>
+    <path d="M39 ${yb + 26}v42"/>
+  </g>
+  <circle cx="${xb}" cy="${yb}" r="3.5" fill="${K}"/>
+  <circle cx="68" cy="${yb}" r="3" fill="${K}"/>
+  ${gnd(xb, yb + 68)}${gnd(39, yb + 68)}
+  ${t(xb, 15, '+' + p.vdd + ' V', { a: 'middle', c: K, b: 1 })}
+  ${t(xb + 16, 60, 'Rp')}${t(xb + 16, 76, fmtSI(p.rp, 'Ω'), { c: A, b: 1 })}
+  ${t(144, yb - 14, 'Rs', { a: 'middle' })}${t(144, yb + 24, fmtSI(p.rs, 'Ω'), { a: 'middle', c: A, b: 1 })}
+  ${t(xb + 8, yb - 8, 'B (バス)', { c: K })}
+  ${t(74, yb - 6, 'A', { c: K })}
+  ${t(xb + 22, yb + 32, 'C ' + fmtSI(p.c, 'F'), { c: A, b: 1 })}
+  ${t(xb + 22, yb + 48, '+ Cbus ' + fmtSI(p.cbus, 'F'), { c: A, b: 1 })}
+  ${t(39, yb - 4, 'マスタ', { a: 'middle', c: K })}
+  ${t(39, yb + 14, 'Ron ' + fmtSI(p.ron, 'Ω'), { a: 'middle', c: A, fs: 11 })}
+  ${t(381, yb + 5, 'スレーブ', { a: 'middle', c: K })}
+  </svg>`;
+}
+
+function badge(ok) { return ok === null ? '<span class="na">—</span>' : ok ? '<span class="ok">OK</span>' : '<span class="ng">NG</span>'; }
+
+function renderTables() {
+  const p = P, r = R, s = SPEC[p.mode];
+  const ns = t => isFinite(t) ? fmtSI(t, 's') : '届かない';
+  const rows = [
+    ['合計容量 C + Cbus', fmtSI(p.ctot, 'F')],
+    ['立ち上がり時定数 τr = Rp·C', fmtSI(r.tauR, 's')],
+    ['立ち下がり時定数 τf = (Rp∥(Rs+Ron))·C', fmtSI(r.tauF, 's')],
+    ['tr (0.3→0.7 VDD、十分 Low から)', fmtSI(r.trIdeal, 's')],
+    ['tf (0.7→0.3 VDD、十分 High から)', ns(r.tfIdeal)],
+    ['周期 / High / Low', `${fmtSI(r.T, 's')} / ${fmtSI(r.tHigh, 's')} / ${fmtSI(r.tLow, 's')}`],
+    ['High の最高電圧 (定常)', fmtV(r.vMax)],
+    ['Low の最低電圧 (定常)', fmtV(r.vMin)],
+    ['Low の到達電圧 バス B', fmtV(r.vLowFinal)],
+    ['Low の到達電圧 ピン A', fmtV(r.vPinLowFinal)],
+    ['シンク電流 (Low のとき)', fmtSI(r.iSink, 'A')],
+    ['OFF → VIH までの遅れ', r.highOk ? fmtSI(r.tToVih, 's') : '届かない'],
+    ['ON → VIL までの遅れ', r.lowOk ? fmtSI(r.tToVil, 's') : '届かない'],
+    ['Rp の範囲 (規格から)', r.rpMin <= r.rpMax ? `${fmtSI(r.rpMin, 'Ω')} 〜 ${fmtSI(r.rpMax, 'Ω')}` : 'なし'],
+  ];
+  $('res').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+
+  $('specName').textContent = s.name;
+  const trSS = isFinite(r.tr) && r.trReach ? r.tr : NaN, tfSS = isFinite(r.tf) && r.tfReach ? r.tf : NaN;
+  const sp = [
+    ['周波数 fSCL', fmtSI(p.freq, 'Hz'), `≤ ${fmtSI(s.f, 'Hz')}`, p.freq <= s.f * 1.0001],
+    ['tr (定常波形)', isFinite(trSS) ? fmtSI(trSS, 's') : '0.7 VDD に届かない', `≤ ${Math.round(s.tr * 1e9)} ns`, isFinite(trSS) && trSS <= s.tr],
+    ['tf (定常波形)', isFinite(tfSS) ? fmtSI(tfSS, 's') : '0.3 VDD に届かない', `≤ ${Math.round(s.tf * 1e9)} ns`, isFinite(tfSS) && tfSS <= s.tf],
+    ['バス容量 C + Cbus', fmtSI(p.ctot, 'F'), `≤ ${Math.round(s.cb * 1e12)} pF`, p.ctot <= s.cb * 1.0001],
+    ['シンク電流', fmtSI(r.iSink, 'A'), `≤ ${Math.round(s.iol * 1e3)} mA`, r.iSink <= s.iol * 1.0001],
+    ['Low 電圧 (バス B)', fmtV(r.vLowFinal), `< VIL ${r.vil.toFixed(2)} V`, r.vLowFinal < r.vil],
+    ['High 区間 (VIH 以上の時間)', r.highOk ? fmtSI(r.tHighEff, 's') : 'VIH に届かない', `≥ ${fmtSI(s.thigh, 's')}`, r.highOk && r.tHighEff >= s.thigh],
+    ['Low 区間 (VIL 以下の時間)', r.lowOk ? fmtSI(r.tLowEff, 's') : 'VIL に届かない', `≥ ${fmtSI(s.tlow, 's')}`, r.lowOk && r.tLowEff >= s.tlow],
+  ];
+  $('spec').innerHTML = sp.map(([a, b, c, ok]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td class="j">${badge(ok)}</td></tr>`).join('');
+
+  const w = [];
+  if (r.vLowFinal >= 0.4 && r.vLowFinal < r.vil) w.push(`Low の電圧 ${r.vLowFinal.toFixed(2)} V が規格の VOL 0.4 V を超えている。Rs が Rp に比べて大きい (ノイズマージンが減る)。`);
+  if (!r.highOk) w.push('High の時間内にバスが VIH まで上がらない。Rp か C を小さくするか、周波数を下げる。');
+  if (!r.lowOk) w.push('Low の時間内にバスが VIL まで下がらない。Rs を小さくするか Rp を大きくする。');
+  if (p.vrx < p.vdd) w.push(`受信側 VDD (${p.vrx} V) がプルアップ電源 (${p.vdd} V) より低い。そのスレーブの入力が ${p.vdd} V 耐圧か確認する。`);
+  $('warns').innerHTML = w.map(t => `<div class="warn">${t}</div>`).join('');
+}
+
+function render() {
+  const { p, bad } = getParams();
+  writeURL();
+  if (bad.length) { $('warns').innerHTML = '<div class="warn">赤枠の入力を確認する。</div>'; return; }
+  P = p; R = model(p);
+  renderSch(); renderTables(); renderWave(); renderRp();
+}
+
+readURL();
+for (const k of KEYS) $(k).addEventListener('input', render);
+$('mode').addEventListener('change', () => { $('freq').value = fmtSI(SPEC[$('mode').value].f, '').replace(' ', ''); render(); });
+$('resetBtn').addEventListener('click', () => { for (const k of KEYS) $(k).value = DEF[k]; render(); });
+addEventListener('resize', () => { if (P) { renderWave(); renderRp(); } });
+render();
+</script>
+</body>
+</html>
